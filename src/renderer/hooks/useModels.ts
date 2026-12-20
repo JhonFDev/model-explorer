@@ -5,12 +5,10 @@
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import type {
-  Model,
-  Provider,
   ModelFilters,
   ModelsState,
 } from '../types/models';
-import type { ValidationResult } from '../services/modelStore';
+import { processModels } from '../services/modelStore';
 
 const DEFAULT_FILTERS: ModelFilters = {
   providers: [],
@@ -45,9 +43,18 @@ export function useModels(): ModelsState & {
       console.warn('[useModels] electronAPI not available, using mock data');
       const mockResponse = await loadMockModels();
       if (!mockResponse.valid || !mockResponse.data) {
-        throw new Error(mockResponse.errors.join(', ') || 'Failed to load mock models');
+        throw new Error(mockResponse.errors?.join(', ') || 'Failed to load mock models');
       }
-      processModels(mockResponse.data);
+      const { providers, allModels, stats } = processModels(mockResponse.data);
+      setState(prev => ({
+        ...prev,
+        providers,
+        allModels,
+        filteredModels: allModels,
+        loading: false,
+        error: undefined,
+        stats,
+      }));
       return;
     }
 
@@ -59,28 +66,7 @@ export function useModels(): ModelsState & {
       }
 
       const rawStore = response.data as Record<string, any>;
-
-      // Normalize providers and models
-      const providers: Provider[] = Object.entries(rawStore).map(([providerId, data]) => ({
-        id: providerId,
-        name: data.name || formatProviderName(providerId),
-        baseUrl: data.baseUrl || inferBaseUrl(providerId, data.models?.[0]),
-        authType: data.authType || 'api-key',
-        models: data.models.map((m: any) => ({
-          ...m,
-          providerId,
-          costCategory: categorizeCost(m.cost),
-          estimatedCostPer1kTokens: estimateCostPer1kTokens(m.cost),
-          capabilities: deriveCapabilities(m),
-        })),
-        lastSynced: data.lastSynced || Date.now(),
-        etag: data.etag,
-      }));
-
-      const allModels = providers.flatMap(p => p.models);
-
-      const freeCount = allModels.filter(m => m.costCategory === 'free').length;
-      const paidCount = allModels.filter(m => m.costCategory === 'paid').length;
+      const { providers, allModels, stats } = processModels(rawStore);
 
       setState(prev => ({
         ...prev,
@@ -89,7 +75,7 @@ export function useModels(): ModelsState & {
         filteredModels: allModels,
         loading: false,
         error: response.errors.length > 0 ? response.errors.join('; ') : undefined,
-        stats: { free: freeCount, paid: paidCount, total: allModels.length },
+        stats,
       }));
     } catch (error) {
       setState(prev => ({
@@ -190,50 +176,6 @@ export function useModels(): ModelsState & {
     setFilters,
     clearFilters,
   };
-}
-
-// Helper functions (duplicated from modelStore to avoid circular deps)
-function categorizeCost(cost: any): 'free' | 'paid' {
-  const total = cost.input + cost.output + cost.cacheRead + cost.cacheWrite;
-  return total === 0 ? 'free' : 'paid';
-}
-
-function estimateCostPer1kTokens(cost: any): number | undefined {
-  const category = categorizeCost(cost);
-  if (category === 'free') return undefined;
-  return (cost.input + cost.output) / 2000;
-}
-
-function deriveCapabilities(model: any) {
-  return {
-    text: true,
-    image: model.input.includes('image'),
-    audio: model.input.includes('audio'),
-    reasoning: model.reasoning === true,
-    tools: model.compat?.supportsStore ?? false,
-  };
-}
-
-function formatProviderName(providerId: string): string {
-  const names: Record<string, string> = {
-    nvidia: 'NVIDIA',
-    openrouter: 'OpenRouter',
-  };
-  return names[providerId] || providerId.charAt(0).toUpperCase() + providerId.slice(1);
-}
-
-function inferBaseUrl(providerId: string, firstModel?: any): string {
-  const urls: Record<string, string> = {
-    nvidia: 'https://integrate.api.nvidia.com/v1',
-    openrouter: 'https://openrouter.ai/api/v1',
-  };
-  if (urls[providerId]) {
-    return urls[providerId];
-  }
-  if (firstModel?.api?.includes('anthropic')) {
-    return 'https://api.anthropic.com';
-  }
-  return 'https://api.openai.com/v1';
 }
 
 // Mock data for browser development (without Electron)
@@ -351,37 +293,4 @@ async function loadMockModels(): Promise<{ valid: boolean; data?: any; errors?: 
     },
     errors: [],
   };
-}
-
-function processModels(rawStore: any) {
-  const providers: Provider[] = Object.entries(rawStore).map(([providerId, data]) => ({
-    id: providerId,
-    name: data.name || formatProviderName(providerId),
-    baseUrl: data.baseUrl || inferBaseUrl(providerId, data.models?.[0]),
-    authType: data.authType || 'api-key',
-    models: data.models.map((m: any) => ({
-      ...m,
-      providerId,
-      costCategory: categorizeCost(m.cost),
-      estimatedCostPer1kTokens: estimateCostPer1kTokens(m.cost),
-      capabilities: deriveCapabilities(m),
-    })),
-    lastSynced: data.lastSynced || Date.now(),
-    etag: data.etag,
-  }));
-
-  const allModels = providers.flatMap(p => p.models);
-
-  const freeCount = allModels.filter(m => m.costCategory === 'free').length;
-  const paidCount = allModels.filter(m => m.costCategory === 'paid').length;
-
-  setState(prev => ({
-    ...prev,
-    providers,
-    allModels,
-    filteredModels: allModels,
-    loading: false,
-    error: undefined,
-    stats: { free: freeCount, paid: paidCount, total: allModels.length },
-  }));
 }

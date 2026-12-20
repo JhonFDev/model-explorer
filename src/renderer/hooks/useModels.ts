@@ -9,6 +9,7 @@ import type {
   ModelsState,
 } from '../types/models';
 import { processModels } from '../services/modelStore';
+import { applyFilters } from '../services/modelFilters';
 
 const DEFAULT_FILTERS: ModelFilters = {
   providers: [],
@@ -92,60 +93,10 @@ export function useModels(): ModelsState & {
   }, [loadModels]);
 
   // Filter models
-  const filteredModels = useMemo(() => {
-    const { allModels, filters } = state;
-    return allModels.filter(model => {
-      // Provider filter
-      if (filters.providers?.length && !filters.providers.includes(model.providerId)) {
-        return false;
-      }
-
-      // Cost category filter
-      if (filters.costCategories?.length && !filters.costCategories.includes(model.costCategory)) {
-        return false;
-      }
-
-      // Capabilities filter
-      if (filters.capabilities?.length) {
-        const modelCaps = [
-          model.capabilities.text && 'text',
-          model.capabilities.image && 'image',
-          model.capabilities.audio && 'audio',
-          model.capabilities.reasoning && 'reasoning',
-        ].filter(Boolean) as ('text' | 'image' | 'audio' | 'reasoning')[];
-
-        if (!filters.capabilities.every(cap => modelCaps.includes(cap))) {
-          return false;
-        }
-      }
-
-      // Context window filter
-      if (filters.minContextWindow && (model.contextWindow ?? 0) < filters.minContextWindow) {
-        return false;
-      }
-
-      // Cost filter
-      if (filters.maxCostPer1kTokens && model.estimatedCostPer1kTokens &&
-          model.estimatedCostPer1kTokens > filters.maxCostPer1kTokens) {
-        return false;
-      }
-
-      // Search query
-      if (filters.searchQuery) {
-        const query = filters.searchQuery.toLowerCase();
-        const nameMatch = model.name.toLowerCase().includes(query);
-        const providerMatch = model.providerId.toLowerCase().includes(query);
-        const capsMatch = Object.entries(model.capabilities)
-          .filter(([, v]) => v)
-          .some(([k]) => k.toLowerCase().includes(query));
-        if (!nameMatch && !providerMatch && !capsMatch) {
-          return false;
-        }
-      }
-
-      return true;
-    });
-  }, [state.allModels, state.filters]);
+  const filteredModels = useMemo(
+    () => applyFilters(state.allModels, state.filters),
+    [state.allModels, state.filters],
+  );
 
   // Update filtered models when filters change
   useEffect(() => {

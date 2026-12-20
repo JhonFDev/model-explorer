@@ -134,7 +134,10 @@ function App() {
               selectedModelIds={selectedForCompare}
               onModelSelect={setSelectedForCompare}
               onBackToTable={() => setView('table')}
-              onAddThird={() => {}}
+              onAddThird={() => {
+                const next = filteredModels.find(m => !selectedForCompare.includes(m.id));
+                if (next) setSelectedForCompare([...selectedForCompare, next.id]);
+              }}
               onSwap={() => {
                 if (selectedForCompare.length === 2) {
                   setSelectedForCompare([selectedForCompare[1], selectedForCompare[0]]);

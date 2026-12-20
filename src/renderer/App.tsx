@@ -9,6 +9,7 @@ import { Toolbar } from './components/Toolbar';
 import { ModelGrid } from './components/ModelGrid';
 import { ComparisonTable } from './components/ComparisonTable';
 import { SideBySideCompare } from './components/SideBySideCompare';
+import { ModelDetail } from './components/ModelDetail';
 import { AuroraScene } from './components/AuroraScene';
 import { useModels } from './hooks/useModels';
 import { useTheme } from './hooks/useTheme';
@@ -35,6 +36,7 @@ function App() {
   const [selectedProvider, setSelectedProvider] = useState('all');
   const [view, setView] = useState<'grid' | 'table' | 'compare'>('grid');
   const [selectedForCompare, setSelectedForCompare] = useState<string[]>([]);
+  const [detailModel, setDetailModel] = useState<Model | null>(null);
 
   // Dynamic provider tabs with counts from loaded data
   const providerTabs = useMemo(() => [
@@ -117,10 +119,7 @@ function App() {
           {view === 'grid' ? (
             <ModelGrid
               models={filteredModels}
-              onModelClick={(model) => {
-                // TODO: Open detail drawer
-                console.log('Model clicked:', model.name);
-              }}
+              onModelClick={(model) => setDetailModel(model)}
             />
           ) : view === 'table' ? (
             <ComparisonTable
@@ -147,6 +146,10 @@ function App() {
             />
           )}
         </main>
+
+        {detailModel && (
+          <ModelDetail model={detailModel} onClose={() => setDetailModel(null)} />
+        )}
       </div>
     </>
   );

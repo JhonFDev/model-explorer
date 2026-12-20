@@ -15,7 +15,7 @@ Rama: `feat/v1.0.3` sobre `main` (tag `v1.0.2`). Ruta: inline (sin writers).
 ## Tasks
 
 - **T0** Setup: rama + doc + espejo Engram — S1-S6 — inline — commit: (este doc)
-- **T1** P0-1: `processModels` pura en modelStore.ts, usada en ambos paths de carga; guard para provider sin `models` — S1 — inline test-first — commit: pendiente
+- **T1** P0-1: `processModels` pura en modelStore.ts, usada en ambos paths de carga; guard para provider sin `models` — S1 — inline test-first — commit: `ee986ba`
 - **T2** P0-2: drawer `ModelDetail` + wiring en App — S2 — inline — commit: pendiente
 - **T3** P1-4: extraer `applyFilters` puro + tests — S3 — inline test-first — commit: pendiente
 - **T4** P1-3: wire `onAddThird` (agrega el primer modelo filtrado no seleccionado) — S4 — inline — commit: pendiente
@@ -29,3 +29,4 @@ Rama: `feat/v1.0.3` sobre `main` (tag `v1.0.2`). Ruta: inline (sin writers).
 - **L2** (evidencia): informe verificado contra código: `processModels` module-level en useModels.ts:356 llamando el `setState` del hook (:378); `App.tsx:121` TODO drawer; `SideBySideCompare.tsx:232` ya renderiza el botón Add Third y el AddModelPanel (effuerzo real menor que el reportado); único archivo de test: `modelStore.test.ts`; los docs viven en el workspace padre (`E:/MisProyectos/pruebas/probar-modelos-ai/docs/features/model-explorer/`), no dentro del repo público.
 - **L3** (decisión): T1 agrega guard `(data.models ?? [])` señalado en la revisión (el path mock salta la validación zod); la función pura vive en `modelStore.ts` (sin React, testeada, sin ciclo de imports — el comentario «duplicated from modelStore to avoid circular deps» de useModels.ts es obsoleto).
 - **L4** (decisión): bump de versión y tagging quedan fuera (P2-6 CI/release no está en el orden aprobado; release es decisión del usuario).
+- **L5** (evidencia T1): RED = 2 tests fallidos (`processModels` no exportada desde modelStore); GREEN = 30/30 tras moverla a `modelStore.ts` como función pura usada por ambos paths de carga + guard `(data.models ?? [])`. Commit `ee986ba`. Scoped typecheck limpio en `modelStore.ts`/`useModels.ts`; el repo tiene 55 errores TS pre-existentes fuera de scope (tsconfig sin flag `jsx`, `useTheme.ts`, `Toolbar.tsx`) y drift de formato oxfmt en ~30 archivos, anteriores a esta rama.

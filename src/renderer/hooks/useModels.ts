@@ -4,10 +4,7 @@
  */
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import type {
-  ModelFilters,
-  ModelsState,
-} from '../types/models';
+import type { ModelFilters, ModelsState } from '../types/models';
 import { processModels } from '../services/modelStore';
 import { applyFilters } from '../services/modelFilters';
 
@@ -41,17 +38,19 @@ export function useModels(): ModelsState & {
   });
 
   const loadModels = useCallback(async () => {
-    setState(prev => ({ ...prev, loading: true, error: undefined }));
+    setState((prev) => ({ ...prev, loading: true, error: undefined }));
 
     // Fallback for browser dev (no Electron)
     if (!window.electronAPI) {
       console.warn('[useModels] electronAPI not available, using mock data');
       const mockResponse = await loadMockModels();
       if (!mockResponse.valid || !mockResponse.data) {
-        throw new Error(mockResponse.errors?.join(', ') || 'Failed to load mock models');
+        throw new Error(
+          mockResponse.errors?.join(', ') || 'Failed to load mock models',
+        );
       }
       const { providers, allModels, stats } = processModels(mockResponse.data);
-      setState(prev => ({
+      setState((prev) => ({
         ...prev,
         providers,
         allModels,
@@ -73,20 +72,24 @@ export function useModels(): ModelsState & {
       const rawStore = response.data as Record<string, any>;
       const { providers, allModels, stats } = processModels(rawStore);
 
-      setState(prev => ({
+      setState((prev) => ({
         ...prev,
         providers,
         allModels,
         filteredModels: allModels,
         loading: false,
-        error: response.errors.length > 0 ? response.errors.join('; ') : undefined,
+        error:
+          response.errors.length > 0 ? response.errors.join('; ') : undefined,
         stats,
       }));
     } catch (error) {
-      setState(prev => ({
+      setState((prev) => ({
         ...prev,
         loading: false,
-        error: error instanceof Error ? error.message : 'Unknown error loading models',
+        error:
+          error instanceof Error
+            ? error.message
+            : 'Unknown error loading models',
       }));
     }
   }, []);
@@ -104,18 +107,18 @@ export function useModels(): ModelsState & {
 
   // Update filtered models when filters change
   useEffect(() => {
-    setState(prev => ({ ...prev, filteredModels }));
+    setState((prev) => ({ ...prev, filteredModels }));
   }, [filteredModels]);
 
   const setFilters = useCallback((newFilters: Partial<ModelFilters>) => {
-    setState(prev => ({
+    setState((prev) => ({
       ...prev,
       filters: { ...prev.filters, ...newFilters },
     }));
   }, []);
 
   const clearFilters = useCallback(() => {
-    setState(prev => ({
+    setState((prev) => ({
       ...prev,
       filters: DEFAULT_FILTERS,
     }));
@@ -134,7 +137,11 @@ export function useModels(): ModelsState & {
 }
 
 // Mock data for browser development (without Electron)
-async function loadMockModels(): Promise<{ valid: boolean; data?: any; errors?: string[] }> {
+async function loadMockModels(): Promise<{
+  valid: boolean;
+  data?: any;
+  errors?: string[];
+}> {
   // This mimics the structure from Gentle Shell's models-store.json
   return {
     valid: true,
@@ -198,7 +205,10 @@ async function loadMockModels(): Promise<{ valid: boolean; data?: any; errors?: 
             cost: { input: 5, output: 25, cacheRead: 0.5, cacheWrite: 6.25 },
             contextWindow: 200000,
             maxTokens: 64000,
-            compat: { supportsReasoningEffort: true, thinkingFormat: 'anthropic' },
+            compat: {
+              supportsReasoningEffort: true,
+              thinkingFormat: 'anthropic',
+            },
             type: 'chat',
           },
           {
@@ -237,7 +247,12 @@ async function loadMockModels(): Promise<{ valid: boolean; data?: any; errors?: 
             baseUrl: 'https://openrouter.ai/api/v1',
             reasoning: true,
             input: ['text'],
-            cost: { input: 0.0458, output: 0.27, cacheRead: 0.035, cacheWrite: 0 },
+            cost: {
+              input: 0.0458,
+              output: 0.27,
+              cacheRead: 0.035,
+              cacheWrite: 0,
+            },
             contextWindow: 1048576,
             maxTokens: 943718,
             compat: {},

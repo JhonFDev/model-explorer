@@ -13,7 +13,11 @@ import { applyFilters } from '../services/modelFilters';
 
 const DEFAULT_FILTERS: ModelFilters = {
   providers: [],
-  costCategories: ['free', 'paid'],
+  // Empty means "no cost filter" (applyFilters skips the rule for an empty
+  // list). The Toolbar toggle then isolates a category on the first click
+  // and clears the filter on the second click, instead of starting with both
+  // categories pre-selected and removing one on the first click.
+  costCategories: [],
   capabilities: [],
   minContextWindow: undefined,
   maxCostPer1kTokens: undefined,

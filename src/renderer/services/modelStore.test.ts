@@ -4,6 +4,7 @@ import {
   estimateCostPer1kTokens,
   deriveCapabilities,
   normalizeModel,
+  processModels,
   formatProviderName,
   inferBaseUrl,
   RawModelsStoreSchema,
@@ -280,5 +281,44 @@ describe('RawModelsStoreSchema', () => {
     };
     const result = RawModelsStoreSchema.safeParse(badStore);
     expect(result.success).toBe(false);
+  });
+});
+
+/* -------------------------------------------------------------
+   processModels (procesa el store crudo fuera de React)
+   ------------------------------------------------------------- */
+
+describe('processModels', () => {
+  it('normaliza un store crudo en proveedores, modelos y estadísticas', () => {
+    const result = processModels({
+      nvidia: {
+        models: [makeRawModel(), makeFreeRawModel()],
+      },
+      openrouter: {
+        models: [makeRawModel({ id: 'openrouter/auto' })],
+      },
+    });
+
+    expect(result.providers).toHaveLength(2);
+
+    const nvidia = result.providers.find(p => p.id === 'nvidia');
+    expect(nvidia?.name).toBe('NVIDIA');
+    expect(nvidia?.baseUrl).toBe('https://integrate.api.nvidia.com/v1');
+    expect(nvidia?.authType).toBe('api-key');
+    expect(nvidia?.models).toHaveLength(2);
+    expect(nvidia?.models[0].providerId).toBe('nvidia');
+    expect(nvidia?.models[0].costCategory).toBe('paid');
+    expect(nvidia?.models[1].costCategory).toBe('free');
+
+    expect(result.allModels).toHaveLength(3);
+    expect(result.stats).toEqual({ free: 1, paid: 2, total: 3 });
+  });
+
+  it('no lanza cuando un proveedor no trae models (datos sin validar del path mock)', () => {
+    const result = processModels({ nvidia: {} });
+
+    expect(result.providers[0].models).toEqual([]);
+    expect(result.allModels).toEqual([]);
+    expect(result.stats).toEqual({ free: 0, paid: 0, total: 0 });
   });
 });

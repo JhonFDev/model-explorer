@@ -1,11 +1,12 @@
 /**
  * ModelGrid Component
- * Virtualized grid of ModelCards using react-window
+ * Virtualized grid of ModelCards using react-window (v2 API)
  */
 
 import { useMemo } from 'react';
+import type { ReactElement } from 'react';
 import { Grid } from 'react-window';
-import { AutoSizer } from 'react-virtualized-auto-sizer';
+import type { CellComponentProps } from 'react-window';
 import type { Model } from '../types/models';
 import { ModelCard } from './ModelCard';
 import './ModelGrid.css';
@@ -15,9 +16,35 @@ interface ModelGridProps {
   onModelClick?: (model: Model) => void;
 }
 
+interface CellDataProps {
+  models: Model[];
+  columnCount: number;
+  onModelClick?: (model: Model) => void;
+}
+
 const CARD_WIDTH = 340;
 const CARD_HEIGHT = 280;
 const GAP = 16;
+
+function CellComponent({
+  columnIndex,
+  rowIndex,
+  style,
+  models,
+  columnCount,
+  onModelClick,
+}: CellComponentProps<CellDataProps>): ReactElement {
+  const index = rowIndex * columnCount + columnIndex;
+  const model = models[index];
+
+  if (!model) return <div style={style} />;
+
+  return (
+    <div style={{ ...style, padding: GAP / 2, boxSizing: 'border-box' }}>
+      <ModelCard model={model} onClick={() => onModelClick?.(model)} />
+    </div>
+  );
+}
 
 export function ModelGrid({ models, onModelClick }: ModelGridProps) {
   const columnCount = useMemo(() => {
@@ -28,18 +55,10 @@ export function ModelGrid({ models, onModelClick }: ModelGridProps) {
 
   const rowCount = Math.ceil(models.length / columnCount);
 
-  const Cell = ({ columnIndex: _, rowIndex, style }: { columnIndex: number; rowIndex: number; style: React.CSSProperties }) => {
-    const index = rowIndex * columnCount + columnIndex;
-    const model = models[index];
-
-    if (!model) return <div style={style} />;
-
-    return (
-      <div style={style} style={{ padding: GAP / 2 }}>
-        <ModelCard model={model} onClick={() => onModelClick?.(model)} />
-      </div>
-    );
-  };
+  const cellProps = useMemo(
+    () => ({ models, columnCount, onModelClick }),
+    [models, columnCount, onModelClick]
+  );
 
   if (models.length === 0) {
     return (
@@ -56,23 +75,18 @@ export function ModelGrid({ models, onModelClick }: ModelGridProps) {
   }
 
   return (
-    <AutoSizer>
-      {({ width, height }) => (
-        <Grid
-          className="model-grid"
-          role="list"
-          aria-label="Available models"
-          columnCount={columnCount}
-          columnWidth={CARD_WIDTH + GAP}
-          rowCount={rowCount}
-          rowHeight={CARD_HEIGHT + GAP}
-          width={width}
-          height={height}
-          overscanCount={2}
-        >
-          {Cell}
-        </Grid>
-      )}
-    </AutoSizer>
+    <Grid
+      className="model-grid"
+      role="list"
+      aria-label="Available models"
+      columnCount={columnCount}
+      columnWidth={CARD_WIDTH + GAP}
+      rowCount={rowCount}
+      rowHeight={CARD_HEIGHT + GAP}
+      overscanCount={2}
+      cellComponent={CellComponent}
+      cellProps={cellProps}
+      style={{ flex: 1, minHeight: 0 }}
+    />
   );
 }

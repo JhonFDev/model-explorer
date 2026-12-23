@@ -133,7 +133,9 @@ export function ComparisonTable({
   };
 
   const formatContextOutput = (model: Model) => {
-    return `${model.contextWindow.toLocaleString()} / ${model.maxTokens.toLocaleString()}`;
+    const ctx = model.contextWindow != null ? model.contextWindow.toLocaleString() : '—';
+    const out = model.maxTokens != null ? model.maxTokens.toLocaleString() : '—';
+    return `${ctx} / ${out}`;
   };
 
   const formatCost = (model: Model) => {

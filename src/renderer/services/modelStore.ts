@@ -130,6 +130,44 @@ export function normalizeModel(raw: RawModel, providerId: string): Model {
   };
 }
 
+/** Raw provider entry as it arrives from IPC or mock data (unvalidated extras). */
+interface RawProviderInput {
+  models?: RawModel[];
+  name?: string;
+  baseUrl?: string;
+  authType?: 'api-key' | 'oauth';
+  lastSynced?: number;
+  etag?: string;
+}
+
+export interface ProcessedModels {
+  providers: Provider[];
+  allModels: Model[];
+  stats: { free: number; paid: number; total: number };
+}
+
+/**
+ * Process a raw models store into providers, normalized models and stats.
+ * Pure function: no React, no state — safe from any load path (IPC or mock).
+ */
+export function processModels(rawStore: Record<string, RawProviderInput>): ProcessedModels {
+  const providers: Provider[] = Object.entries(rawStore).map(([providerId, data]) => ({
+    id: providerId,
+    name: data.name || formatProviderName(providerId),
+    baseUrl: data.baseUrl || inferBaseUrl(providerId, data.models?.[0]),
+    authType: data.authType || 'api-key',
+    models: (data.models ?? []).map(m => normalizeModel(m, providerId)),
+    lastSynced: data.lastSynced || Date.now(),
+    etag: data.etag,
+  }));
+
+  const allModels = providers.flatMap(p => p.models);
+  const free = allModels.filter(m => m.costCategory === 'free').length;
+  const paid = allModels.filter(m => m.costCategory === 'paid').length;
+
+  return { providers, allModels, stats: { free, paid, total: allModels.length } };
+}
+
 /**
  * Parse and validate models-store.json
  */

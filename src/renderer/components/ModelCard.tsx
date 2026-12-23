@@ -106,13 +106,13 @@ export function ModelCard({ model, onClick }: ModelCardProps) {
               <line x1="12" y1="22.08" x2="12" y2="12" />
             </svg>
           )}
-          {model.contextWindow.toLocaleString()} ctx
+          {model.contextWindow != null ? `${model.contextWindow.toLocaleString()} ctx` : '—'}
         </span>
         <span className="meta-item">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
             <polyline points="23 4 23 10 17 10" />
           </svg>
-          {model.maxTokens.toLocaleString()} out
+          {model.maxTokens != null ? `${model.maxTokens.toLocaleString()} out` : '—'}
         </span>
         <span className="meta-item">
           {API_ICONS[model.api]}
@@ -144,7 +144,7 @@ export function ModelCard({ model, onClick }: ModelCardProps) {
           )}
           {model.costCategory === 'free' ? 'Free' : `~$${model.estimatedCostPer1kTokens?.toFixed(4) || '0'}/1K`}
         </span>
-        <span className="model-context">{model.contextWindow.toLocaleString()} ctx</span>
+        <span className="model-context">{model.contextWindow != null ? `${model.contextWindow.toLocaleString()} ctx` : '—'}</span>
       </div>
 
     </article>

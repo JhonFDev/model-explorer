@@ -9,7 +9,9 @@ import { Toolbar } from './components/Toolbar';
 import { ModelGrid } from './components/ModelGrid';
 import { ComparisonTable } from './components/ComparisonTable';
 import { SideBySideCompare } from './components/SideBySideCompare';
+import { ModelDetail } from './components/ModelDetail';
 import { AuroraScene } from './components/AuroraScene';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { useModels } from './hooks/useModels';
 import { useTheme } from './hooks/useTheme';
 import type { Model, Provider } from './types/models';
@@ -35,6 +37,7 @@ function App() {
   const [selectedProvider, setSelectedProvider] = useState('all');
   const [view, setView] = useState<'grid' | 'table' | 'compare'>('grid');
   const [selectedForCompare, setSelectedForCompare] = useState<string[]>([]);
+  const [detailModel, setDetailModel] = useState<Model | null>(null);
 
   // Dynamic provider tabs with counts from loaded data
   const providerTabs = useMemo(() => [
@@ -71,7 +74,7 @@ function App() {
   }, [filters.costCategories, setFilters]);
 
   return (
-    <>
+    <ErrorBoundary>
       <AuroraScene sceneCode={tokens?.sceneCode} opacity={0.5} />
       <div className="app">
         <Header onRefresh={refresh} />
@@ -117,10 +120,7 @@ function App() {
           {view === 'grid' ? (
             <ModelGrid
               models={filteredModels}
-              onModelClick={(model) => {
-                // TODO: Open detail drawer
-                console.log('Model clicked:', model.name);
-              }}
+              onModelClick={(model) => setDetailModel(model)}
             />
           ) : view === 'table' ? (
             <ComparisonTable
@@ -135,7 +135,10 @@ function App() {
               selectedModelIds={selectedForCompare}
               onModelSelect={setSelectedForCompare}
               onBackToTable={() => setView('table')}
-              onAddThird={() => {}}
+              onAddThird={() => {
+                const next = filteredModels.find(m => !selectedForCompare.includes(m.id));
+                if (next) setSelectedForCompare([...selectedForCompare, next.id]);
+              }}
               onSwap={() => {
                 if (selectedForCompare.length === 2) {
                   setSelectedForCompare([selectedForCompare[1], selectedForCompare[0]]);
@@ -147,8 +150,12 @@ function App() {
             />
           )}
         </main>
+
+        {detailModel && (
+          <ModelDetail model={detailModel} onClose={() => setDetailModel(null)} />
+        )}
       </div>
-    </>
+    </ErrorBoundary>
   );
 }
 

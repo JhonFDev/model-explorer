@@ -3,7 +3,7 @@
  * Deep comparison of 2-3 models with visual diff highlighting
  */
 
-import { useState, useMemo, useCallback, useEffect } from 'react';
+import { Fragment, useState, useMemo, useCallback, useEffect } from 'react';
 import type { Model } from '../types/models';
 import './SideBySideCompare.css';
 
@@ -46,6 +46,18 @@ const CAPABILITY_ICONS: Record<string, React.ReactNode> = {
     </svg>
   ),
 };
+
+/** Flat spec map used to diff two selected models (keys match the `spec-*` diff ids). */
+function getSpecsObject(model: Model): Record<string, unknown> {
+  return {
+    context: model.contextWindow ?? '—',
+    output: model.maxTokens ?? '—',
+    api: model.api,
+    type: model.type,
+    reasoning: model.reasoning === true,
+    modalities: model.input.join(', '),
+  };
+}
 
 export function SideBySideCompare({
   models,
@@ -140,8 +152,8 @@ export function SideBySideCompare({
   const isDiff = (key: string) => diffs.has(key);
 
   const getSpecs = (model: Model) => [
-    { label: 'Context Window', value: `${model.contextWindow.toLocaleString()} tokens`, key: 'context' },
-    { label: 'Max Output', value: `${model.maxTokens.toLocaleString()} tokens`, key: 'output' },
+    { label: 'Context Window', value: model.contextWindow != null ? `${model.contextWindow.toLocaleString()} tokens` : '—', key: 'context' },
+    { label: 'Max Output', value: model.maxTokens != null ? `${model.maxTokens.toLocaleString()} tokens` : '—', key: 'output' },
     { label: 'API Type', value: model.api, key: 'api' },
     { label: 'Model Type', value: model.type, key: 'type' },
     { label: 'Reasoning', value: model.reasoning ? 'Yes (advanced)' : 'No', key: 'reasoning' },
@@ -214,10 +226,10 @@ export function SideBySideCompare({
           <p className="compare-subtitle">
             Side-by-side comparison of{' '}
             {selectedModels.map((m, i) => (
-              <React.Fragment key={m.id}>
+              <Fragment key={m.id}>
                 <strong>{m.name}</strong>
                 {i < selectedModels.length - 1 ? ' vs ' : ''}
-              </React.Fragment>
+              </Fragment>
             ))}
           </p>
         </div>
@@ -306,8 +318,8 @@ function ModelPanel({
   });
 
   const specs = useMemo(() => [
-    { label: 'Context Window', value: `${model.contextWindow.toLocaleString()} tokens`, key: 'context' },
-    { label: 'Max Output', value: `${model.maxTokens.toLocaleString()} tokens`, key: 'output' },
+    { label: 'Context Window', value: model.contextWindow != null ? `${model.contextWindow.toLocaleString()} tokens` : '—', key: 'context' },
+    { label: 'Max Output', value: model.maxTokens != null ? `${model.maxTokens.toLocaleString()} tokens` : '—', key: 'output' },
     { label: 'API Type', value: model.api, key: 'api' },
     { label: 'Model Type', value: model.type, key: 'type' },
     { label: 'Reasoning', value: model.reasoning ? 'Yes (advanced)' : 'No', key: 'reasoning' },
@@ -430,8 +442,8 @@ function ModelPanel({
         >
           <div className="spec-grid">
             {[
-              { label: 'Context Window', value: `${model.contextWindow.toLocaleString()} tokens`, key: 'context' },
-              { label: 'Max Output', value: `${model.maxTokens.toLocaleString()} tokens`, key: 'output' },
+              { label: 'Context Window', value: model.contextWindow != null ? `${model.contextWindow.toLocaleString()} tokens` : '—', key: 'context' },
+              { label: 'Max Output', value: model.maxTokens != null ? `${model.maxTokens.toLocaleString()} tokens` : '—', key: 'output' },
               { label: 'API Type', value: model.api, key: 'api' },
               { label: 'Model Type', value: model.type, key: 'type' },
               { label: 'Reasoning', value: model.reasoning ? 'Yes (advanced)' : 'No', key: 'reasoning' },

@@ -1,23 +1,13 @@
 /* ModelGrid Component Styles */
 
 .model-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: var(--space-4);
   flex: 1;
   min-height: 0;
+  width: 100%;
 }
 
-@media (max-width: 1024px) {
-  .model-grid {
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  }
-}
-
-@media (max-width: 640px) {
-  .model-grid {
-    grid-template-columns: 1fr;
-  }
+.model-grid article.model-card {
+  height: 100%;
 }
 
 .empty-state {
@@ -48,13 +38,4 @@
 .empty-state p {
   max-width: 320px;
   line-height: 1.6;
-}
-
-/* Virtualized grid styles */
-.model-grid[role="list"] > div {
-  padding: calc(var(--space-4) / 2);
-}
-
-.model-grid[role="list"] > div > article {
-  height: 100%;
 }

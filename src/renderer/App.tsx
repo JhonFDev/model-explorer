@@ -11,6 +11,7 @@ import { ComparisonTable } from './components/ComparisonTable';
 import { SideBySideCompare } from './components/SideBySideCompare';
 import { ModelDetail } from './components/ModelDetail';
 import { AuroraScene } from './components/AuroraScene';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { useModels } from './hooks/useModels';
 import { useTheme } from './hooks/useTheme';
 import type { Model, Provider } from './types/models';
@@ -73,7 +74,7 @@ function App() {
   }, [filters.costCategories, setFilters]);
 
   return (
-    <>
+    <ErrorBoundary>
       <AuroraScene sceneCode={tokens?.sceneCode} opacity={0.5} />
       <div className="app">
         <Header onRefresh={refresh} />
@@ -154,7 +155,7 @@ function App() {
           <ModelDetail model={detailModel} onClose={() => setDetailModel(null)} />
         )}
       </div>
-    </>
+    </ErrorBoundary>
   );
 }
 

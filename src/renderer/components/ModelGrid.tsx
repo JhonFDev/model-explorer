@@ -3,7 +3,7 @@
  * Virtualized grid of ModelCards using react-window (v2 API)
  */
 
-import { useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import type { ReactElement } from 'react';
 import { Grid } from 'react-window';
 import type { CellComponentProps } from 'react-window';
@@ -22,8 +22,10 @@ interface CellDataProps {
   onModelClick?: (model: Model) => void;
 }
 
-const CARD_WIDTH = 340;
-const CARD_HEIGHT = 280;
+// Minimum cell width, gap included; cells stretch evenly to fill the grid.
+const MIN_CELL_WIDTH = 340;
+// Fits a 3-line name plus wrapped metadata and capability badges at the minimum width.
+const CARD_HEIGHT = 344;
 const GAP = 16;
 
 function CellComponent({
@@ -47,11 +49,11 @@ function CellComponent({
 }
 
 export function ModelGrid({ models, onModelClick }: ModelGridProps) {
-  const columnCount = useMemo(() => {
-    if (typeof window === 'undefined') return 4;
-    const width = window.innerWidth - 48; // padding
-    return Math.max(1, Math.floor((width + GAP) / (CARD_WIDTH + GAP)));
-  }, [models.length]);
+  const [columnCount, setColumnCount] = useState(1);
+
+  const handleResize = useCallback(({ width }: { width: number }) => {
+    setColumnCount(Math.max(1, Math.floor(width / MIN_CELL_WIDTH)));
+  }, []);
 
   const rowCount = Math.ceil(models.length / columnCount);
 
@@ -80,10 +82,11 @@ export function ModelGrid({ models, onModelClick }: ModelGridProps) {
       role="list"
       aria-label="Available models"
       columnCount={columnCount}
-      columnWidth={CARD_WIDTH + GAP}
+      columnWidth={`${100 / columnCount}%`}
       rowCount={rowCount}
       rowHeight={CARD_HEIGHT + GAP}
       overscanCount={2}
+      onResize={handleResize}
       cellComponent={CellComponent}
       cellProps={cellProps}
       style={{ flex: 1, minHeight: 0 }}

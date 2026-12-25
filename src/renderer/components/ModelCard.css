@@ -59,6 +59,15 @@
   min-width: 0;
 }
 
+/* Scoped: other views' global .model-name rules load later and enlarge the title */
+.model-card .model-name {
+  font-size: var(--text-base);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
 .model-provider {
   font-size: var(--text-sm);
   font-weight: 500;
@@ -114,7 +123,6 @@
   color: var(--muted);
   border: 1px solid transparent;
   transition: all var(--duration-fast);
-  min-height: var(--touch-target);
 }
 
 .capability.has {
@@ -150,6 +158,11 @@
   padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-full);
   min-height: var(--touch-target);
+}
+
+/* Scoped: the comparison table also uses .cost-badge */
+.model-card .cost-badge {
+  min-height: 0;
 }
 
 .cost-badge.free {

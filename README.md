@@ -22,6 +22,10 @@ It reads the local `models-store.json` produced by Gentle Shell and surfaces eve
 
 ## Install
 
+### Download for Windows
+
+Download the [Model Explorer v1.1.1 Windows x64 installer](https://github.com/JhonFDev/model-explorer/releases/download/v1.1.1/model-explorer-1.1.1%20Setup.exe) and run it.
+
 ### From source
 
 ```bash
@@ -87,14 +91,14 @@ src/
 
 ## Versioning
 
-Semantic versioning, one bump per issue fixed:
+Version history:
 
 | Version | Issue |
 |---------|-------|
 | `v1.0.1` | Fix `safeParse is undefined` on app start (static import in `main.ts`) + fix `inferBaseUrl` operator-precedence bug |
 | `v1.0.2` | Align zod schema with the real `models-store.json` shape (provider-level `models` only, `api`/`reasoning`/`contextWindow`/`maxTokens` optional, free-form `type`) |
-
-Every tag (`vX.Y.Z`) corresponds to one patch bump per issue.
+| `v1.0.3` | Improve model details and comparison, and fix renderer crashes and filters |
+| `v1.1.1` | Adapt the card grid to the window and prevent clipped card content |
 
 ## Contributing
 

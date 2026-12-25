@@ -1,6 +1,10 @@
 /**
  * ComparisonTable Component
  * Dense data table with sorting, multi-select for comparison
+ *
+ * Filtering is owned by the global header (Toolbar in App). This component
+ * only renders the table over the already-filtered `models` prop plus local
+ * sorting and multi-selection.
  */
 
 import { useState, useMemo, useCallback } from 'react';
@@ -10,7 +14,6 @@ import './ComparisonTable.css';
 interface ComparisonTableProps {
   models: Model[];
   onModelSelect: (modelIds: string[]) => void;
-  onBackToGrid: () => void;
   selectedModelIds: string[];
 }
 
@@ -42,12 +45,6 @@ const CAPABILITY_ICONS: Record<string, React.ReactNode> = {
   ),
 };
 
-const PROVIDERS = [
-  { id: 'all', label: 'All' },
-  { id: 'nvidia', label: 'NVIDIA' },
-  { id: 'openrouter', label: 'OpenRouter' },
-];
-
 interface SortState {
   column: string | null;
   direction: 'asc' | 'desc';
@@ -56,21 +53,14 @@ interface SortState {
 export function ComparisonTable({
   models,
   onModelSelect,
-  onBackToGrid,
   selectedModelIds,
 }: ComparisonTableProps) {
   const [sortState, setSortState] = useState<SortState>({ column: null, direction: 'asc' });
-  const [selectedProvider, setSelectedProvider] = useState('all');
 
   const selectedSet = useMemo(() => new Set(selectedModelIds), [selectedModelIds]);
 
   const filteredAndSortedModels = useMemo(() => {
     let result = models;
-
-    // Provider filter
-    if (selectedProvider !== 'all') {
-      result = result.filter(m => m.providerId === selectedProvider);
-    }
 
     // Sorting
     if (sortState.column) {
@@ -99,7 +89,7 @@ export function ComparisonTable({
     }
 
     return result;
-  }, [models, selectedProvider, sortState]);
+  }, [models, sortState]);
 
   const handleSort = useCallback((column: string) => {
     setSortState(prev => ({
@@ -116,7 +106,7 @@ export function ComparisonTable({
   }, [selectedModelIds, selectedSet, onModelSelect]);
 
   const toggleSelectAll = useCallback(() => {
-    if (selectedSet.size === filteredAndSortedModels.length) {
+    if (selectedSet.size === filteredAndSortedModels.length && filteredAndSortedModels.length > 0) {
       onModelSelect([]);
     } else {
       onModelSelect(filteredAndSortedModels.map(m => m.id));
@@ -145,105 +135,6 @@ export function ComparisonTable({
 
   return (
     <div className="comparison-table-container">
-      <header className="table-header">
-        <div className="header-left">
-          <button className="btn btn-icon btn-ghost" onClick={onBackToGrid} aria-label="Back to grid">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-              <line x1="19" y1="12" x2="5" y2="12" />
-              <polyline points="12 19 5 12 12 5" />
-            </svg>
-          </button>
-          <div className="view-toggle" role="group" aria-label="View mode">
-            <button className="view-btn active" aria-pressed="true" disabled>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                <rect x="3" y="3" width="7" height="7" rx="1" />
-                <rect x="14" y="3" width="7" height="7" rx="1" />
-                <rect x="3" y="14" width="7" height="7" rx="1" />
-                <rect x="14" y="14" width="7" height="7" rx="1" />
-              </svg>
-              <span>Table</span>
-            </button>
-            <button className="view-btn" aria-pressed="false" onClick={onBackToGrid}>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                <rect x="3" y="3" width="18" height="18" rx="2" />
-                <line x1="3" y1="9" x2="21" y2="9" />
-                <line x1="9" y1="21" x2="9" y2="9" />
-              </svg>
-              <span>Cards</span>
-            </button>
-          </div>
-        </div>
-        <div className="header-actions">
-          <button className="btn btn-icon btn-ghost" onClick={onModelSelect.bind(null, [])} aria-label="Clear selection">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
-            </svg>
-          </button>
-        </div>
-      </header>
-
-      <div className="table-toolbar" role="search" aria-label="Model filters">
-        <div className="search-box">
-          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-            <circle cx="11" cy="11" r="8" />
-            <line x1="21" y1="21" x2="16.65" y2="16.65" />
-          </svg>
-          <input
-            type="search"
-            placeholder="Search models… (name, provider, capability)"
-            aria-label="Search models"
-            autoComplete="off"
-            // TODO: connect to search filter
-          />
-        </div>
-
-        <div className="filters" role="group" aria-label="Filter by capability">
-          <div className="filter-group" role="group" aria-label="Capabilities">
-            {[
-              { id: 'text', label: 'Text', icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/></svg> },
-              { id: 'image', label: 'Image', icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/></svg> },
-              { id: 'reasoning', label: 'Reasoning', icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg> },
-              { id: 'audio', label: 'Audio', icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><path d="M11 5v14"/><path d="M17 12a5 5 0 0 1 0 10"/><path d="M23 19a10 10 0 0 1-10-10"/></svg> },
-            ].map(({ id, label, icon }) => (
-              <button
-                key={id}
-                className="filter-btn"
-                onClick={() => {}} // TODO: connect
-                aria-pressed="false"
-              >
-                {icon}
-                {label}
-              </button>
-            ))}
-          </div>
-          <div className="filter-group" role="group" aria-label="Cost">
-            <button className="filter-btn has" aria-pressed="true">Free</button>
-            <button className="filter-btn" aria-pressed="false">Paid</button>
-          </div>
-        </div>
-
-        <div className="provider-tabs" role="tablist" aria-label="Filter by provider">
-          {PROVIDERS.map(({ id, label }) => (
-            <button
-              key={id}
-              className={`tab-btn ${selectedProvider === id ? 'active' : ''}`}
-              role="tab"
-              aria-selected={selectedProvider === id}
-              onClick={() => setSelectedProvider(id)}
-            >
-              <span>{label}</span>
-            </button>
-          ))}
-        </div>
-
-        <div className="stats" aria-live="polite" aria-atomic="true">
-          <span className="stat"><span className="stat-value free">{models.filter(m => m.costCategory === 'free').length}</span> free</span>
-          <span className="stat"><span className="stat-value paid">{models.filter(m => m.costCategory === 'paid').length}</span> paid</span>
-          <span className="stat"><span className="stat-value">{models.length}</span> total</span>
-        </div>
-      </div>
-
       <div className="table-wrapper">
         <table className="comparison-table" role="grid" aria-label="Models comparison">
           <thead>

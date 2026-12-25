@@ -34,26 +34,35 @@ function App() {
 
   const { tokens, scene, loading: themeLoading } = useTheme();
 
-  const [selectedProvider, setSelectedProvider] = useState('all');
   const [view, setView] = useState<'grid' | 'table' | 'compare'>('grid');
   const [selectedForCompare, setSelectedForCompare] = useState<string[]>([]);
   const [detailModel, setDetailModel] = useState<Model | null>(null);
 
+  // Counters reflect the currently filtered set so the global header
+  // stays in sync with the table (and grid) as the user types or toggles filters.
+  const filteredStats = useMemo(() => {
+    const free = filteredModels.filter(m => m.costCategory === 'free').length;
+    const paid = filteredModels.filter(m => m.costCategory === 'paid').length;
+    return { free, paid, total: filteredModels.length };
+  }, [filteredModels]);
+
   // Dynamic provider tabs with counts from loaded data
   const providerTabs = useMemo(() => [
-    { id: 'all', label: 'All', count: stats.total },
+    { id: 'all', label: 'All', count: filteredStats.total },
     ...providers.map(p => ({
       id: p.id,
       label: p.name,
       count: p.models.length,
     })),
-  ], [providers, stats.total]);
+  ], [providers, filteredStats.total]);
 
   // Sync provider filter
   const handleProviderChange = useCallback((provider: string) => {
-    setSelectedProvider(provider);
     setFilters({ providers: provider === 'all' ? [] : [provider] });
   }, [setFilters]);
+
+  const providerList = filters.providers ?? [];
+  const activeProvider = providerList.length === 1 ? providerList[0] : 'all';
 
   // Sync capability filters
   const handleToggleCapability = useCallback((cap: string) => {
@@ -87,9 +96,9 @@ function App() {
             onToggleCapability={handleToggleCapability}
             selectedCosts={filters.costCategories || []}
             onToggleCost={handleToggleCost}
-            selectedProvider={selectedProvider}
+            selectedProvider={activeProvider}
             onProviderChange={handleProviderChange}
-            stats={stats}
+            stats={filteredStats}
             providers={providerTabs}
             view={view}
             onViewChange={setView}
@@ -126,7 +135,6 @@ function App() {
             <ComparisonTable
               models={filteredModels}
               onModelSelect={setSelectedForCompare}
-              onBackToGrid={() => setView('grid')}
               selectedModelIds={selectedForCompare}
             />
           ) : (

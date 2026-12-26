@@ -14,7 +14,7 @@ import { AuroraScene } from './components/AuroraScene';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { useModels } from './hooks/useModels';
 import { useTheme } from './hooks/useTheme';
-import type { Model, Provider } from './types/models';
+import type { ContextFilter, Model, Provider } from './types/models';
 import './styles/tokens.css';
 import './components/App.css';
 
@@ -37,6 +37,7 @@ function App() {
   const [view, setView] = useState<'grid' | 'table' | 'compare'>('grid');
   const [selectedForCompare, setSelectedForCompare] = useState<string[]>([]);
   const [detailModel, setDetailModel] = useState<Model | null>(null);
+  const [contextFilter, setContextFilter] = useState<ContextFilter>('input-output');
 
   // Counters reflect the currently filtered set so the global header
   // stays in sync with the table (and grid) as the user types or toggles filters.
@@ -82,6 +83,11 @@ function App() {
     });
   }, [filters.costCategories, setFilters]);
 
+  const handleContextFilterChange = useCallback((filter: ContextFilter) => {
+    setFilters({ contextFilter: filter });
+    setContextFilter(filter);
+  }, [setFilters]);
+
   return (
     <ErrorBoundary>
       <AuroraScene sceneCode={tokens?.sceneCode} opacity={0.5} />
@@ -98,6 +104,8 @@ function App() {
             onToggleCost={handleToggleCost}
             selectedProvider={activeProvider}
             onProviderChange={handleProviderChange}
+            selectedContextFilter={contextFilter}
+            onContextFilterChange={handleContextFilterChange}
             stats={filteredStats}
             providers={providerTabs}
             view={view}

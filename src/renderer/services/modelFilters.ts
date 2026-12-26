@@ -51,6 +51,28 @@ export function applyFilters(models: Model[], filters: ModelFilters): Model[] {
       return false;
     }
 
+    // Context availability filter
+    const hasInput = (model.contextWindow ?? 0) > 0;
+    const hasOutput = (model.maxTokens ?? 0) > 0;
+
+    switch (filters.contextFilter) {
+      case 'input-output':
+        if (!(hasInput && hasOutput)) return false;
+        break;
+      case 'input':
+        if (!hasInput) return false;
+        break;
+      case 'output':
+        if (!hasOutput) return false;
+        break;
+      case 'none':
+        if (hasInput || hasOutput) return false;
+        break;
+      case 'any':
+      default:
+        break;
+    }
+
     // Cost filter
     if (
       filters.maxCostPer1kTokens &&

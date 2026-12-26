@@ -3,8 +3,7 @@
  * Search, capability filters, cost filters, provider tabs, stats
  */
 
-import React, { useState, useCallback, useEffect } from 'react';
-import { debounce } from '../utils/debounce';
+import React, { useState } from 'react';
 import './Toolbar.css';
 
 interface ToolbarProps {
@@ -80,20 +79,6 @@ export function Toolbar({
   view,
   onViewChange,
 }: ToolbarProps) {
-  const [debouncedSearch, setDebouncedSearch] = useState(searchQuery);
-
-  // Debounce search input
-  const debouncedChange = useCallback(
-    debounce((value: string) => {
-      onSearchChange(value);
-    }, 150),
-    [onSearchChange]
-  );
-
-  useEffect(() => {
-    debouncedChange(searchQuery);
-  }, [searchQuery, debouncedChange]);
-
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     onSearchChange(e.target.value);
   };

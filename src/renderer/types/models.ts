@@ -61,13 +61,6 @@ export interface RawModel {
   type: string;
 }
 
-export type ContextFilter =
-  | 'any'
-  | 'input-output'
-  | 'input'
-  | 'output'
-  | 'none';
-
 export interface RawProvider {
   models: RawModel[];
 }
@@ -110,7 +103,6 @@ export interface ModelFilters {
   minContextWindow?: number;
   maxCostPer1kTokens?: number;
   searchQuery?: string;
-  contextFilter?: ContextFilter;
 }
 
 export interface ModelsState {

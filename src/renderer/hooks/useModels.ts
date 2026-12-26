@@ -19,10 +19,6 @@ const DEFAULT_FILTERS: ModelFilters = {
   minContextWindow: undefined,
   maxCostPer1kTokens: undefined,
   searchQuery: '',
-  // By default hide models without valid input/output context so the user
-  // does not see `— / —` entries on first open. Can be changed via the
-  // Context filter in the toolbar.
-  contextFilter: 'input-output',
 };
 
 export function useModels(): ModelsState & {

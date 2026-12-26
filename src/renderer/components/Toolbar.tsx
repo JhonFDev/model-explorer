@@ -5,7 +5,6 @@
 
 import React, { useState, useCallback, useEffect } from 'react';
 import { debounce } from '../utils/debounce';
-import type { ContextFilter } from '../types/models';
 import './Toolbar.css';
 
 interface ToolbarProps {
@@ -17,8 +16,6 @@ interface ToolbarProps {
   onToggleCost: (cost: string) => void;
   selectedProvider: string;
   onProviderChange: (provider: string) => void;
-  selectedContextFilter: ContextFilter;
-  onContextFilterChange: (filter: ContextFilter) => void;
   stats: { free: number; paid: number; total: number };
   providers: Array<{ id: string; label: string; count: number }>;
   view: 'grid' | 'table' | 'compare';
@@ -67,14 +64,6 @@ const COST_OPTIONS = [
       <line x1="8" y1="12" x2="16" y2="12" />
     </svg>
   )},
-];
-
-const CONTEXT_OPTIONS: Array<{ id: ContextFilter; label: string; icon: React.ReactNode }> = [
-  { id: 'any', label: 'Any', icon: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><circle cx="12" cy="12" r="10" /></svg> },
-  { id: 'input-output', label: 'Input & Output', icon: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /></svg> },
-  { id: 'input', label: 'Input', icon: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><rect x="3" y="3" width="7" height="7" rx="1" /></svg> },
-  { id: 'output', label: 'Output', icon: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><rect x="14" y="3" width="7" height="7" rx="1" /></svg> },
-  { id: 'none', label: 'No Context', icon: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><line x1="5" y1="12" x2="19" y2="12" /></svg> },
 ];
 
 export function Toolbar({
@@ -147,19 +136,6 @@ export function Toolbar({
               className={`filter-btn ${selectedCosts.includes(id) ? 'has' : ''}`}
               onClick={() => onToggleCost(id)}
               aria-pressed={selectedCosts.includes(id)}
-            >
-              {icon}
-              {label}
-            </button>
-          ))}
-        </div>
-        <div className="filter-group" role="group" aria-label="Context availability">
-          {CONTEXT_OPTIONS.map(({ id, label, icon }) => (
-            <button
-              key={id}
-              className={`filter-btn ${selectedContextFilter === id ? 'has' : ''}`}
-              onClick={() => onContextFilterChange(id)}
-              aria-pressed={selectedContextFilter === id}
             >
               {icon}
               {label}

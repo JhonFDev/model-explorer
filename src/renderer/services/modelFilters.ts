@@ -51,27 +51,12 @@ export function applyFilters(models: Model[], filters: ModelFilters): Model[] {
       return false;
     }
 
-    // Context availability filter
-    const hasInput = (model.contextWindow ?? 0) > 0;
-    const hasOutput = (model.maxTokens ?? 0) > 0;
-
-    switch (filters.contextFilter) {
-      case 'input-output':
-        if (!(hasInput && hasOutput)) return false;
-        break;
-      case 'input':
-        if (!hasInput) return false;
-        break;
-      case 'output':
-        if (!hasOutput) return false;
-        break;
-      case 'none':
-        if (hasInput || hasOutput) return false;
-        break;
-      case 'any':
-      default:
-        break;
-    }
+    // Context availability filter (implicit and permanent)
+    // Only models with valid numeric input and output context (> 0) are listed.
+    // Models with null/undefined/0/'-'/'—'/'' context or output are always excluded.
+    const hasValidContext = (model.contextWindow ?? 0) > 0;
+    const hasValidOutput = (model.maxTokens ?? 0) > 0;
+    if (!(hasValidContext && hasValidOutput)) return false;
 
     // Cost filter
     if (

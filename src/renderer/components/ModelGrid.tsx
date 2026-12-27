@@ -7,19 +7,29 @@ import { useCallback, useMemo, useState } from 'react';
 import type { ReactElement } from 'react';
 import { Grid } from 'react-window';
 import type { CellComponentProps } from 'react-window';
-import type { Model } from '../types/models';
+import type { Model, ModelOverride } from '../types/models';
 import { ModelCard } from './ModelCard';
 import './ModelGrid.css';
 
 interface ModelGridProps {
   models: Model[];
   onModelClick?: (model: Model) => void;
+  setModelOverride?: (modelId: string, override: Partial<ModelOverride>) => void;
+  resetModelOverride?: (modelId: string) => void;
+  getModelOverride?: (modelId: string) => ModelOverride | undefined;
+  effectiveModelCost?: (modelId: string) => 'free' | 'paid';
+  showToast?: (message: string, type?: 'info' | 'success' | 'warn', duration?: number) => void;
 }
 
 interface CellDataProps {
   models: Model[];
   columnCount: number;
   onModelClick?: (model: Model) => void;
+  setModelOverride?: (modelId: string, override: Partial<ModelOverride>) => void;
+  resetModelOverride?: (modelId: string) => void;
+  getModelOverride?: (modelId: string) => ModelOverride | undefined;
+  effectiveModelCost?: (modelId: string) => 'free' | 'paid';
+  showToast?: (message: string, type?: 'info' | 'success' | 'warn', duration?: number) => void;
 }
 
 // Minimum cell width, gap included; cells stretch evenly to fill the grid.
@@ -35,6 +45,11 @@ function CellComponent({
   models,
   columnCount,
   onModelClick,
+  setModelOverride,
+  resetModelOverride,
+  getModelOverride,
+  effectiveModelCost,
+  showToast,
 }: CellComponentProps<CellDataProps>): ReactElement {
   const index = rowIndex * columnCount + columnIndex;
   const model = models[index];
@@ -43,12 +58,28 @@ function CellComponent({
 
   return (
     <div style={{ ...style, padding: GAP / 2, boxSizing: 'border-box' }}>
-      <ModelCard model={model} onClick={() => onModelClick?.(model)} />
+      <ModelCard
+        model={model}
+        onClick={() => onModelClick?.(model)}
+        setModelOverride={setModelOverride}
+        resetModelOverride={resetModelOverride}
+        getModelOverride={getModelOverride}
+        effectiveModelCost={effectiveModelCost}
+        showToast={showToast}
+      />
     </div>
   );
 }
 
-export function ModelGrid({ models, onModelClick }: ModelGridProps) {
+export function ModelGrid({
+  models,
+  onModelClick,
+  setModelOverride,
+  resetModelOverride,
+  getModelOverride,
+  effectiveModelCost,
+  showToast,
+}: ModelGridProps) {
   const [columnCount, setColumnCount] = useState(1);
 
   const handleResize = useCallback(({ width }: { width: number }) => {
@@ -58,8 +89,26 @@ export function ModelGrid({ models, onModelClick }: ModelGridProps) {
   const rowCount = Math.ceil(models.length / columnCount);
 
   const cellProps = useMemo(
-    () => ({ models, columnCount, onModelClick }),
-    [models, columnCount, onModelClick]
+    () => ({
+      models,
+      columnCount,
+      onModelClick,
+      setModelOverride,
+      resetModelOverride,
+      getModelOverride,
+      effectiveModelCost,
+      showToast,
+    }),
+    [
+      models,
+      columnCount,
+      onModelClick,
+      setModelOverride,
+      resetModelOverride,
+      getModelOverride,
+      effectiveModelCost,
+      showToast,
+    ]
   );
 
   if (models.length === 0) {

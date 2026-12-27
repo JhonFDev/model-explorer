@@ -1,20 +1,22 @@
 /**
  * ComparisonTable Component
  * Dense data table with sorting, multi-select for comparison
- *
- * Filtering is owned by the global header (Toolbar in App). This component
- * only renders the table over the already-filtered `models` prop plus local
- * sorting and multi-selection.
+ * Supports manual per-model overrides via the Actions button menu.
  */
 
-import { useState, useMemo, useCallback } from 'react';
-import type { Model } from '../types/models';
+import React, { useState, useMemo, useCallback } from 'react';
+import type { Model, ModelOverride, ModelCostOverride } from '../types/models';
 import './ComparisonTable.css';
 
 interface ComparisonTableProps {
   models: Model[];
   onModelSelect: (modelIds: string[]) => void;
   selectedModelIds: string[];
+  setModelOverride?: (modelId: string, override: Partial<ModelOverride>) => void;
+  resetModelOverride?: (modelId: string) => void;
+  getModelOverride?: (modelId: string) => ModelOverride | undefined;
+  effectiveModelCost?: (modelId: string) => 'free' | 'paid';
+  showToast?: (message: string, type?: 'info' | 'success' | 'warn', duration?: number) => void;
 }
 
 const CAPABILITY_ICONS: Record<string, React.ReactNode> = {
@@ -45,6 +47,14 @@ const CAPABILITY_ICONS: Record<string, React.ReactNode> = {
   ),
 };
 
+const CAPABILITY_LABELS: Record<string, string> = {
+  text: 'Text',
+  image: 'Image',
+  audio: 'Audio',
+  reasoning: 'Reasoning',
+  tools: 'Tools',
+};
+
 interface SortState {
   column: string | null;
   direction: 'asc' | 'desc';
@@ -54,45 +64,59 @@ export function ComparisonTable({
   models,
   onModelSelect,
   selectedModelIds,
+  setModelOverride,
+  resetModelOverride,
+  getModelOverride,
+  effectiveModelCost,
 }: ComparisonTableProps) {
   const [sortState, setSortState] = useState<SortState>({ column: null, direction: 'asc' });
+  const [openMenuModelId, setOpenMenuModelId] = useState<string | null>(null);
+  const [copiedModelId, setCopiedModelId] = useState<string | null>(null);
+
+  const handleCopy = useCallback(async (text: string, modelId: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedModelId(modelId);
+      setTimeout(() => setCopiedModelId(null), 600);
+    } catch {
+      // clipboard may be unavailable
+    }
+  }, []);
 
   const selectedSet = useMemo(() => new Set(selectedModelIds), [selectedModelIds]);
 
   const filteredAndSortedModels = useMemo(() => {
     let result = models;
 
-    // Sorting
     if (sortState.column) {
       const { column, direction } = sortState;
       result = [...result].sort((a, b) => {
         let aVal: any = (a as any)[column] ?? '';
         let bVal: any = (b as any)[column] ?? '';
 
-        // Handle nested properties
         if (column === 'cost') {
-          aVal = a.costCategory === 'free' ? 0 : (a.estimatedCostPer1kTokens || 0);
-          bVal = b.costCategory === 'free' ? 0 : (b.estimatedCostPer1kTokens || 0);
+          aVal = effectiveModelCost ? effectiveModelCost(a.id) === 'paid' ? 1 : 0 : (a.costCategory === 'free' ? 0 : 1);
+          bVal = effectiveModelCost ? effectiveModelCost(b.id) === 'paid' ? 1 : 0 : (b.costCategory === 'free' ? 0 : 1);
         } else if (column === 'capabilities') {
           aVal = Object.values(a.capabilities).filter(Boolean).length;
           bVal = Object.values(b.capabilities).filter(Boolean).length;
         }
 
-        let result = 0;
+        let cmp = 0;
         if (typeof aVal === 'number' && typeof bVal === 'number') {
-          result = aVal - bVal;
+          cmp = aVal - bVal;
         } else {
-          result = String(aVal).localeCompare(String(bVal), undefined, { numeric: true });
+          cmp = String(aVal).localeCompare(String(bVal), undefined, { numeric: true });
         }
-        return direction === 'asc' ? result : -result;
+        return direction === 'asc' ? cmp : -cmp;
       });
     }
 
     return result;
-  }, [models, sortState]);
+  }, [models, sortState, effectiveModelCost]);
 
   const handleSort = useCallback((column: string) => {
-    setSortState(prev => ({
+    setSortState((prev) => ({
       column,
       direction: prev.column === column && prev.direction === 'asc' ? 'desc' : 'asc',
     }));
@@ -100,7 +124,7 @@ export function ComparisonTable({
 
   const toggleModelSelection = useCallback((modelId: string) => {
     const newSelected = selectedSet.has(modelId)
-      ? selectedModelIds.filter(id => id !== modelId)
+      ? selectedModelIds.filter((id) => id !== modelId)
       : [...selectedModelIds, modelId];
     onModelSelect(newSelected);
   }, [selectedModelIds, selectedSet, onModelSelect]);
@@ -109,17 +133,29 @@ export function ComparisonTable({
     if (selectedSet.size === filteredAndSortedModels.length && filteredAndSortedModels.length > 0) {
       onModelSelect([]);
     } else {
-      onModelSelect(filteredAndSortedModels.map(m => m.id));
+      onModelSelect(filteredAndSortedModels.map((m) => m.id));
     }
   }, [filteredAndSortedModels, selectedSet.size, onModelSelect]);
 
+  const toggleMenu = useCallback((modelId: string) => {
+    setOpenMenuModelId((prev) => (prev === modelId ? null : modelId));
+  }, []);
+
   const getCapabilityTags = (model: Model) => {
-    return [
-      model.capabilities.reasoning && 'reasoning',
-      model.capabilities.image && 'image',
-      model.capabilities.text && 'text',
-      model.capabilities.audio && 'audio',
-    ].filter(Boolean) as string[];
+    const caps: string[] = [];
+    if (model.capabilities.reasoning) caps.push('reasoning');
+    if (model.capabilities.image) caps.push('image');
+    if (model.capabilities.text) caps.push('text');
+    if (model.capabilities.audio) caps.push('audio');
+    return caps;
+  };
+
+  const isCapabilityDisabled = (model: Model, cap: string) => {
+    const override = getModelOverride?.(model.id);
+    return (
+      model.capabilities[cap as keyof typeof model.capabilities] &&
+      override?.capabilities?.[cap] === 'disabled'
+    );
   };
 
   const formatContextOutput = (model: Model) => {
@@ -129,8 +165,120 @@ export function ComparisonTable({
   };
 
   const formatCost = (model: Model) => {
-    if (model.costCategory === 'free') return { label: 'Free', free: true };
-    return { label: `$${model.estimatedCostPer1kTokens?.toFixed(4) || '0'}/1K`, free: false };
+    const effectiveCost = effectiveModelCost ? effectiveModelCost(model.id) : model.costCategory;
+    const override = getModelOverride?.(model.id);
+    const isOverridden = !!override?.cost;
+    if (effectiveCost === 'free') return { label: 'Free', free: true, isOverridden };
+    return { label: `$${model.estimatedCostPer1kTokens?.toFixed(4) || '0'}/1K`, free: false, isOverridden };
+  };
+
+  const renderOverrideMenu = (model: Model): React.ReactNode => {
+    if (!setModelOverride || !getModelOverride) return null;
+    const override = getModelOverride(model.id);
+
+    return (
+      <div className={`override-menu sakuga-unfurl`} animationEnd={() => {}}>
+        <div className="override-menu-section">
+          <span className="override-menu-label">Precio / Costo</span>
+          <button
+            className={`override-menu-item cost-toggle-auto w-full ${!override?.cost ? 'active' : ''}`}
+            onClick={() => {
+              setModelOverride(model.id, { cost: 'auto' });
+              setOpenMenuModelId(null);
+              showToast?.('Costo restablecido al proveedor', 'success');
+            }}
+          >
+            Automático (del proveedor)
+          </button>
+          <div className="cost-segmented">
+            <button
+              className={`cost-seg-btn sakuga-push ${override?.cost === 'free' ? 'active' : ''}`}
+              onClick={() => {
+                const next = override?.cost === 'free' ? 'auto' : 'free';
+                setModelOverride(model.id, { cost: next });
+                setOpenMenuModelId(null);
+                showToast?.(
+                  next === 'auto'
+                    ? 'Costo restablecido al proveedor'
+                    : 'Costo anulado: Free',
+                  'success'
+                );
+              }}
+            >
+              Free
+            </button>
+            <button
+              className={`cost-seg-btn sakuga-push ${override?.cost === 'paid' ? 'active' : ''}`}
+              onClick={() => {
+                const next = override?.cost === 'paid' ? 'auto' : 'paid';
+                setModelOverride(model.id, { cost: next });
+                setOpenMenuModelId(null);
+                showToast?.(
+                  next === 'auto'
+                    ? 'Costo restablecido al proveedor'
+                    : 'Costo anulado: Paid',
+                  'success'
+                );
+              }}
+            >
+              Paid
+            </button>
+          </div>
+        </div>
+        <div className="override-menu-section">
+          <span className="override-menu-label">Capacidades</span>
+          {['reasoning', 'image', 'text', 'audio'].map((cap) => {
+            const disabled = isCapabilityDisabled(model, cap);
+            const label = CAPABILITY_LABELS[cap] ?? cap;
+            return (
+              <button
+                key={cap}
+                className={`override-menu-item ${disabled ? 'active disabled' : ''}`}
+                onClick={() => {
+                  const next = { ...(override?.capabilities ?? {}) };
+                  if (disabled) delete next[cap];
+                  else next[cap] = 'disabled';
+                  setModelOverride(model.id, { capabilities: next });
+                  setOpenMenuModelId(null);
+                  showToast?.(
+                    disabled
+                      ? `${cap.charAt(0).toUpperCase() + cap.slice(1)} restaurada`
+                      : `${cap.charAt(0).toUpperCase() + cap.slice(1)} anulada`,
+                    'success'
+                  );
+                }}
+              >
+                {disabled ? '✕ ' : ''}
+                {label}
+                {disabled && ' (anulado)'}
+              </button>
+            );
+          })}
+        </div>
+        <div className="override-menu-section override-menu-section-actions">
+          <button
+            className="override-menu-item override-menu-item-reset"
+            onClick={() => {
+              resetModelOverride?.(model.id);
+              setOpenMenuModelId(null);
+              showToast?.('Overrides restablecidos', 'info');
+            }}
+          >
+            Restablecer modelo
+          </button>
+          <button
+            className="override-menu-item override-menu-item-hide"
+            onClick={() => {
+              setModelOverride(model.id, { hidden: true });
+              setOpenMenuModelId(null);
+              showToast?.('Modelo ocultado', 'warn');
+            }}
+          >
+            Ocultar modelo
+          </button>
+        </div>
+      </div>
+    );
   };
 
   return (
@@ -143,7 +291,6 @@ export function ComparisonTable({
                 <input
                   type="checkbox"
                   checked={selectedSet.size === filteredAndSortedModels.length && filteredAndSortedModels.length > 0}
-                  indeterminate={selectedSet.size > 0 && selectedSet.size < filteredAndSortedModels.length}
                   onChange={toggleSelectAll}
                   aria-label="Select all models"
                 />
@@ -158,7 +305,12 @@ export function ComparisonTable({
                 <span className="sort-icon">
                   {sortState.column === 'name' && (
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                      <line x1="12" y1={sortState.direction === 'asc' ? 19 : 5} x2="12" y2={sortState.direction === 'asc' ? 5 : 19} />
+                      <line
+                        x1="12"
+                        y1={sortState.direction === 'asc' ? 19 : 5}
+                        x2="12"
+                        y2={sortState.direction === 'asc' ? 5 : 19}
+                      />
                       <polyline points="19 12 12 5 5 12" />
                     </svg>
                   )}
@@ -174,7 +326,12 @@ export function ComparisonTable({
                 <span className="sort-icon">
                   {sortState.column === 'capabilities' && (
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                      <line x1="12" y1={sortState.direction === 'asc' ? 19 : 5} x2="12" y2={sortState.direction === 'asc' ? 5 : 19} />
+                      <line
+                        x1="12"
+                        y1={sortState.direction === 'asc' ? 19 : 5}
+                        x2="12"
+                        y2={sortState.direction === 'asc' ? 5 : 19}
+                      />
                       <polyline points="19 12 12 5 5 12" />
                     </svg>
                   )}
@@ -190,7 +347,12 @@ export function ComparisonTable({
                 <span className="sort-icon">
                   {sortState.column === 'contextOutput' && (
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                      <line x1="12" y1={sortState.direction === 'asc' ? 19 : 5} x2="12" y2={sortState.direction === 'asc' ? 5 : 19} />
+                      <line
+                        x1="12"
+                        y1={sortState.direction === 'asc' ? 19 : 5}
+                        x2="12"
+                        y2={sortState.direction === 'asc' ? 5 : 19}
+                      />
                       <polyline points="19 12 12 5 5 12" />
                     </svg>
                   )}
@@ -206,7 +368,12 @@ export function ComparisonTable({
                 <span className="sort-icon">
                   {sortState.column === 'api' && (
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                      <line x1="12" y1={sortState.direction === 'asc' ? 19 : 5} x2="12" y2={sortState.direction === 'asc' ? 5 : 19} />
+                      <line
+                        x1="12"
+                        y1={sortState.direction === 'asc' ? 19 : 5}
+                        x2="12"
+                        y2={sortState.direction === 'asc' ? 5 : 19}
+                      />
                       <polyline points="19 12 12 5 5 12" />
                     </svg>
                   )}
@@ -222,7 +389,12 @@ export function ComparisonTable({
                 <span className="sort-icon">
                   {sortState.column === 'cost' && (
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                      <line x1="12" y1={sortState.direction === 'asc' ? 19 : 5} x2="12" y2={sortState.direction === 'asc' ? 5 : 19} />
+                      <line
+                        x1="12"
+                        y1={sortState.direction === 'asc' ? 19 : 5}
+                        x2="12"
+                        y2={sortState.direction === 'asc' ? 5 : 19}
+                      />
                       <polyline points="19 12 12 5 5 12" />
                     </svg>
                   )}
@@ -237,7 +409,13 @@ export function ComparisonTable({
             {filteredAndSortedModels.length === 0 ? (
               <tr className="empty-row">
                 <td colSpan={8}>
-                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5}>
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={1.5}
+                  >
                     <rect x="3" y="3" width="18" height="18" rx="2" />
                     <line x1="12" y1="8" x2="12" y2="16" />
                     <line x1="8" y1="12" x2="16" y2="12" />
@@ -246,16 +424,19 @@ export function ComparisonTable({
                 </td>
               </tr>
             ) : (
-              filteredAndSortedModels.map(model => {
+              filteredAndSortedModels.map((model) => {
                 const isSelected = selectedSet.has(model.id);
                 const cost = formatCost(model);
                 const capabilities = getCapabilityTags(model);
+                const copyBtnClass = copiedModelId === model.id
+                  ? 'action-btn action-btn-copy sakuga-copy-flash'
+                  : 'action-btn action-btn-copy';
 
                 return (
                   <tr
                     key={model.id}
                     className={isSelected ? 'selected' : ''}
-                    onClick={e => {
+                    onClick={(e) => {
                       if (!e.target.closest('button, input')) {
                         toggleModelSelection(model.id);
                       }
@@ -265,7 +446,10 @@ export function ComparisonTable({
                       <input
                         type="checkbox"
                         checked={isSelected}
-                        onChange={e => { e.stopPropagation(); toggleModelSelection(model.id); }}
+                        onChange={(e) => {
+                          e.stopPropagation();
+                          toggleModelSelection(model.id);
+                        }}
                         aria-label={`Select ${model.name} for comparison`}
                       />
                     </td>
@@ -277,39 +461,78 @@ export function ComparisonTable({
                     </td>
                     <td className="col-capabilities">
                       <div className="capability-tags">
-                        {capabilities.map(cap => (
-                          <span key={cap} className={`cap-tag ${cap}`}>
+                        {capabilities.map((cap) => (
+                          <span
+                            key={cap}
+                            className={`cap-tag ${cap}${isCapabilityDisabled(model, cap) ? ' overridden-disabled' : ''}`}
+                            title={
+                              isCapabilityDisabled(model, cap)
+                                ? `${cap.charAt(0).toUpperCase() + cap.slice(1)} (anulado manualmente)`
+                                : undefined
+                            }
+                          >
                             {CAPABILITY_ICONS[cap]}
+                            {isCapabilityDisabled(model, cap) && <span className="override-mark">✕</span>}
                             {cap.charAt(0).toUpperCase() + cap.slice(1)}
                           </span>
                         ))}
                       </div>
                     </td>
-                    <td className="col-context">
-                      {formatContextOutput(model)}
-                    </td>
-                    <td className="col-api">
-                      {model.api}
-                    </td>
+                    <td className="col-context">{formatContextOutput(model)}</td>
+                    <td className="col-api">{model.api}</td>
                     <td className="col-cost">
-                      <span className={`cost-badge ${cost.free ? 'free' : 'paid'}`}>
+                      <span
+                        className={`cost-badge ${cost.free ? 'free' : 'paid'}${cost.isOverridden ? ' overridden' : ''}`}
+                        title={
+                          cost.isOverridden
+                            ? `Costo anulado manualmente: ${cost.label}`
+                            : undefined
+                        }
+                      >
                         {cost.label}
+                        {cost.isOverridden && <span className="override-mark">↻</span>}
                       </span>
                     </td>
                     <td className="col-actions" style={{ textAlign: 'right' }}>
                       <button
                         className="action-btn"
-                        onClick={e => { e.stopPropagation(); onModelSelect([model.id]); }}
-                        aria-label={`Compare ${model.name}`}
-                        title="Compare"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleMenu(model.id);
+                        }}
+                        aria-label={`Acciones para ${model.name}`}
+                        title="Acciones"
                       >
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                        <svg
+                          width="14"
+                          height="14"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth={2}
+                        >
                           <rect x="3" y="3" width="7" height="7" rx="1" />
                           <rect x="14" y="3" width="7" height="7" rx="1" />
                           <rect x="3" y="14" width="7" height="7" rx="1" />
                           <rect x="14" y="14" width="7" height="7" rx="1" />
                         </svg>
                       </button>
+                      <button
+                        className="action-btn action-btn-copy"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleCopy(model.id, model.id);
+                        }}
+                        aria-label={`Copiar ID de ${model.name}`}
+                        title="Copiar ID"
+                        className={copyBtnClass}
+                      >
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                          <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                        </svg>
+                      </button>
+                      {openMenuModelId === model.id && renderOverrideMenu(model)}
                     </td>
                   </tr>
                 );

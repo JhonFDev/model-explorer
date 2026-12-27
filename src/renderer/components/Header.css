@@ -6,6 +6,8 @@
   justify-content: space-between;
   padding: var(--space-3) var(--space-6);
   height: var(--header-height);
+  /* Reserve space for native window controls (min/max/close) on the right */
+  padding-right: 140px;
   background: rgba(7, 10, 20, 0.85);
   backdrop-filter: saturate(180%) blur(20px);
   border-bottom: 1px solid var(--border);
@@ -13,6 +15,10 @@
   top: 0;
   z-index: 10;
   flex-shrink: 0;
+  /* Electron draggable region — title bar only */
+  -webkit-app-region: drag;
+  user-select: none;
+  cursor: default;
 }
 
 .header-brand {
@@ -113,6 +119,8 @@
 
 .btn-icon {
   padding: var(--space-2);
+  /* Exclude interactive header buttons from the draggable region */
+  -webkit-app-region: no-drag;
 }
 
 .spinning svg {

@@ -29,6 +29,10 @@
   .provider-tabs {
     width: 100%;
   }
+  .view-toggle {
+    width: 100%;
+    justify-content: flex-start;
+  }
   .stats {
     margin-left: 0;
     width: 100%;
@@ -183,6 +187,55 @@
   opacity: 0.9;
 }
 
+.view-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  background: var(--bg);
+  padding: var(--space-1);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.view-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  min-height: var(--touch-target);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1;
+  color: var(--muted);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-out);
+  white-space: nowrap;
+}
+
+.view-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-glow);
+}
+
+.view-btn:hover {
+  color: var(--text);
+}
+
+.view-btn.active {
+  background: var(--accent);
+  color: var(--bg);
+}
+
+.view-btn svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
 .stats {
   display: flex;
   flex-wrap: wrap;
@@ -221,6 +274,10 @@
     justify-content: center;
   }
   .provider-tabs {
+    justify-content: center;
+  }
+  .view-toggle {
+    width: 100%;
     justify-content: center;
   }
   .stats {

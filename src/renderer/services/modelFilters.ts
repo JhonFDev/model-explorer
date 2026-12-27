@@ -3,15 +3,22 @@
  * Pure filtering over the loaded model list (extracted from useModels)
  */
 
-import type { Model, ModelFilters } from '../types/models';
+import type { Model, ModelFilters, ModelOverride } from '../types/models';
 
 /**
  * Apply the active filters to a model list.
  * Pure function: no React, no state — each filter rule is independent and
  * the checks run in a fixed order (provider, cost category, capabilities,
  * context window, cost per 1K, search query).
+ * 
+ * @param overrides optional manual per-model overrides; when provided,
+ * effective cost category and capabilities are computed applying overrides.
  */
-export function applyFilters(models: Model[], filters: ModelFilters): Model[] {
+export function applyFilters(
+  models: Model[],
+  filters: ModelFilters,
+  overrides?: Record<string, ModelOverride>,
+): Model[] {
   return models.filter((model) => {
     // Provider filter
     if (
@@ -21,22 +28,42 @@ export function applyFilters(models: Model[], filters: ModelFilters): Model[] {
       return false;
     }
 
-    // Cost category filter
+    // Cost category filter (respects manual override)
+    const override = overrides?.[model.id];
+    const effectiveCost = 
+      override?.cost === 'paid'
+        ? 'paid'
+        : override?.cost === 'free'
+          ? 'free'
+          : model.costCategory;
+
     if (
       filters.costCategories?.length &&
-      !filters.costCategories.includes(model.costCategory)
+      !filters.costCategories.includes(effectiveCost)
     ) {
       return false;
     }
 
-    // Capabilities filter
+    // Capabilities filter (respects manual overrides)
     if (filters.capabilities?.length) {
-      const modelCaps = [
-        model.capabilities.text && 'text',
-        model.capabilities.image && 'image',
-        model.capabilities.audio && 'audio',
-        model.capabilities.reasoning && 'reasoning',
-      ].filter(Boolean) as ('text' | 'image' | 'audio' | 'reasoning')[];
+      const modelCaps: ('text' | 'image' | 'audio' | 'reasoning')[] = [];
+      if (model.capabilities.text && override?.capabilities?.text !== 'disabled')
+        modelCaps.push('text');
+      if (
+        model.capabilities.image &&
+        override?.capabilities?.image !== 'disabled'
+      )
+        modelCaps.push('image');
+      if (
+        model.capabilities.audio &&
+        override?.capabilities?.audio !== 'disabled'
+      )
+        modelCaps.push('audio');
+      if (
+        model.capabilities.reasoning &&
+        override?.capabilities?.reasoning !== 'disabled'
+      )
+        modelCaps.push('reasoning');
 
       if (!filters.capabilities.every((cap) => modelCaps.includes(cap))) {
         return false;
@@ -50,6 +77,13 @@ export function applyFilters(models: Model[], filters: ModelFilters): Model[] {
     ) {
       return false;
     }
+
+    // Context availability filter (implicit and permanent)
+    // Only models with valid numeric input and output context (> 0) are listed.
+    // Models with null/undefined/0/'-'/'—'/'' context or output are always excluded.
+    const hasValidContext = (model.contextWindow ?? 0) > 0;
+    const hasValidOutput = (model.maxTokens ?? 0) > 0;
+    if (!(hasValidContext && hasValidOutput)) return false;
 
     // Cost filter
     if (

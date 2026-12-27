@@ -5,7 +5,12 @@
  */
 
 import React, { useState, useMemo, useCallback } from 'react';
-import type { Model, ModelOverride, ModelCostOverride } from '../types/models';
+import type {
+  Model,
+  ModelOverride,
+  ModelCostOverride,
+  ModelHealthStatus,
+} from '../types/models';
 import { getEffectivePrice } from '../services/modelFilters';
 import './ComparisonTable.css';
 
@@ -18,7 +23,25 @@ interface ComparisonTableProps {
   getModelOverride?: (modelId: string) => ModelOverride | undefined;
   effectiveModelCost?: (modelId: string) => 'free' | 'paid';
   showToast?: (message: string, type?: 'info' | 'success' | 'warn', duration?: number) => void;
+  isModelFavorite?: (modelId: string) => boolean;
+  toggleModelFavorite?: (modelId: string) => boolean;
+  getModelHealth?: (modelId: string) => ModelHealthStatus;
+  setModelHealth?: (
+    modelId: string,
+    health: ModelHealthStatus,
+    opts?: { lastErrorAt?: string; lastErrorMessage?: string },
+  ) => void;
+  resetModelHealth?: (modelId: string) => void;
 }
+
+const HEALTH_BADGE_STYLE: Record<ModelHealthStatus, { label: string; color: string }> = {
+  healthy: { label: 'OK', color: 'var(--accent)' },
+  timeout: { label: 'Timeout', color: '#ff6b6b' },
+  rate_limited: { label: '429 Rate Limit', color: '#ffa726' },
+  safety_blocked: { label: '422 Safety', color: '#ff7043' },
+  provider_error: { label: 'Error', color: '#ef5350' },
+  out_of_service: { label: 'Off', color: '#9e9e9e' },
+};
 
 const CAPABILITY_ICONS: Record<string, React.ReactNode> = {
   reasoning: (
@@ -70,7 +93,12 @@ export function ComparisonTable({
   getModelOverride,
   effectiveModelCost,
   showToast,
-}: ComparisonTableProps) {
+  isModelFavorite,
+  toggleModelFavorite,
+  getModelHealth,
+  setModelHealth,
+  resetModelHealth,
+}: ComparisonTableProps) { 
   const [sortState, setSortState] = useState<SortState>({ column: null, direction: 'asc' });
   const [openMenuModelId, setOpenMenuModelId] = useState<string | null>(null);
   const [copiedModelId, setCopiedModelId] = useState<string | null>(null);
@@ -171,8 +199,26 @@ export function ComparisonTable({
     const isOverridden = !!override?.cost;
     const overrides = override ? { [model.id]: override } : undefined;
     const { category: effectiveCost, costPer1k } = getEffectivePrice(model, overrides);
-    if (effectiveCost === 'free') return { label: 'Free', free: true, isOverridden };
-    return { label: `$${(costPer1k ?? model.estimatedCostPer1kTokens ?? 0).toFixed(4)}/1K`, free: false, isOverridden };
+    const health = getModelHealth?.(model.id) ?? 'healthy';
+    const healthBadge = HEALTH_BADGE_STYLE[health];
+    if (effectiveCost === 'free') {
+      return {
+        label: 'Free',
+        free: true,
+        isOverridden,
+        health,
+        healthLabel: healthBadge?.label,
+        healthColor: healthBadge?.color,
+      };
+    }
+    return {
+      label: `$${(costPer1k ?? model.estimatedCostPer1kTokens ?? 0).toFixed(4)}/1K`,
+      free: false,
+      isOverridden,
+      health,
+      healthLabel: healthBadge?.label,
+      healthColor: healthBadge?.color,
+    };
   };
 
   const renderOverrideMenu = (model: Model): React.ReactNode => {
@@ -257,6 +303,84 @@ export function ComparisonTable({
               </button>
             );
           })}
+        </div>
+        <div className="override-menu-section">
+          <span className="override-menu-label">Salud / Errores</span>
+          <button
+            className={`override-menu-item health-set-healthy ${override?.health === 'healthy' || !override?.health ? 'active' : ''}`}
+            onClick={() => {
+              setModelHealth?.(model.id, 'healthy');
+              setOpenMenuModelId(null);
+              showToast?.('Salud restablecida', 'success');
+            }}
+          >
+            ✓ Saludable
+          </button>
+          <button
+            className={`override-menu-item health-set-timeout ${override?.health === 'timeout' ? 'active' : ''}`}
+            onClick={() => {
+              setModelHealth?.(model.id, 'timeout', {
+                lastErrorAt: new Date().toISOString(),
+                lastErrorMessage: 'Tiempo de espera agotado',
+              });
+              setOpenMenuModelId(null);
+              showToast?.('Marcado: Timeout', 'warn');
+            }}
+          >
+            ⏱ Timeout
+          </button>
+          <button
+            className={`override-menu-item health-set-rate_limited ${override?.health === 'rate_limited' ? 'active' : ''}`}
+            onClick={() => {
+              setModelHealth?.(model.id, 'rate_limited', {
+                lastErrorAt: new Date().toISOString(),
+                lastErrorMessage: 'Límite de tasa excedido (429)',
+              });
+              setOpenMenuModelId(null);
+              showToast?.('Marcado: Rate Limited', 'warn');
+            }}
+          >
+            429 Rate Limit
+          </button>
+          <button
+            className={`override-menu-item health-set-safety_blocked ${override?.health === 'safety_blocked' ? 'active' : ''}`}
+            onClick={() => {
+              setModelHealth?.(model.id, 'safety_blocked', {
+                lastErrorAt: new Date().toISOString(),
+                lastErrorMessage: 'Filtrado por seguridad de contenido (422)',
+              });
+              setOpenMenuModelId(null);
+              showToast?.('Marcado: Safety Blocked', 'warn');
+            }}
+          >
+            422 Safety
+          </button>
+          <button
+            className={`override-menu-item health-set-provider_error ${override?.health === 'provider_error' ? 'active' : ''}`}
+            onClick={() => {
+              setModelHealth?.(model.id, 'provider_error', {
+                lastErrorAt: new Date().toISOString(),
+                lastErrorMessage: 'Error del proveedor (5xx)',
+              });
+              setOpenMenuModelId(null);
+              showToast?.('Marcado: Error de proveedor', 'warn');
+            }}
+          >
+            Error
+          </button>
+          <button
+            className={`override-menu-item health-set-out_of_service ${override?.health === 'out_of_service' ? 'active' : ''}`}
+            onClick={() => {
+              setModelHealth?.(model.id, 'out_of_service', {
+                lastErrorAt: new Date().toISOString(),
+                lastErrorMessage: 'Fuera de servicio',
+              });
+              setOpenMenuModelId(null);
+              showToast?.('Marcado: Fuera de servicio', 'warn');
+            }}
+          >
+            Fuera de servicio
+          </button>
         </div>
         <div className="override-menu-section override-menu-section-actions">
           <button
@@ -495,6 +619,15 @@ export function ComparisonTable({
                         {cost.label}
                         {cost.isOverridden && <span className="override-mark">↻</span>}
                       </span>
+                      {cost.health && cost.health !== 'healthy' && (
+                        <span
+                          className="health-badge"
+                          style={{ color: cost.healthColor }}
+                          title={cost.healthLabel ? `${cost.healthLabel}${cost.lastErrorAt ? ` · ${cost.lastErrorAt}` : ''}` : ''}
+                        >
+                          {cost.healthLabel}
+                        </span>
+                      )}
                     </td>
                     <td className="col-actions" style={{ textAlign: 'right' }}>
                       <button
@@ -533,6 +666,20 @@ export function ComparisonTable({
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
                           <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
                           <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                        </svg>
+                      </button>
+                      <button
+                        className={`action-btn action-btn-favorite ${isModelFavorite?.(model.id) ? 'active' : ''}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const next = toggleModelFavorite?.(model.id);
+                          showToast?.(next ? 'Añadido a favoritos' : 'Quitado de favoritos', 'info');
+                        }}
+                        aria-label={isModelFavorite?.(model.id) ? 'Quitar de favoritos' : 'Añadir a favoritos'}
+                        title={isModelFavorite?.(model.id) ? 'Quitar de favoritos' : 'Añadir a favoritos'}
+                      >
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <polygon points="12 2 15 8 22 9 17 14 18 22 12 18 6 22 7 14 2 9 9 8" />
                         </svg>
                       </button>
                       {openMenuModelId === model.id && renderOverrideMenu(model)}

@@ -19,6 +19,12 @@ interface ToolbarProps {
   providers: Array<{ id: string; label: string; count: number }>;
   view: 'grid' | 'table' | 'compare';
   onViewChange: (view: 'grid' | 'table' | 'compare') => void;
+  /** Show only favorites. */
+  favoriteOnly?: boolean;
+  onToggleFavorite?: (favoriteOnly: boolean) => void;
+  /** Health filter: 'all' | 'healthy' | 'unhealthy'. */
+  healthFilter?: 'all' | 'healthy' | 'unhealthy';
+  onSetHealthFilter?: (healthFilter: 'all' | 'healthy' | 'unhealthy') => void;
 }
 
 const CAPABILITIES = [
@@ -78,7 +84,11 @@ export function Toolbar({
   providers,
   view,
   onViewChange,
-}: ToolbarProps) {
+  favoriteOnly = false,
+  onToggleFavorite,
+  healthFilter = 'all',
+  onSetHealthFilter,
+}: ToolbarProps) { 
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     onSearchChange(e.target.value);
   };
@@ -181,6 +191,33 @@ export function Toolbar({
           </svg>
           <span>Compare</span>
         </button>
+      </div>
+
+      <div className="filter-group" role="group" aria-label="Favorites">
+        <button
+          className={`filter-btn sakuga-push ${favoriteOnly ? 'has' : ''}`}
+          onClick={() => onToggleFavorite?.(!favoriteOnly)}
+          aria-pressed={favoriteOnly}
+          title="Mostrar solo favoritos"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <polygon points="12 2 15 8 22 9 17 14 18 22 12 18 6 22 7 14 2 9 9 8" />
+          </svg>
+          <span>{favoriteOnly ? '★' : '☆'} Favoritos</span>
+        </button>
+      </div>
+
+      <div className="filter-group" role="group" aria-label="Health filter">
+        <select
+          className="health-filter-select"
+          value={healthFilter}
+          onChange={(e) => onSetHealthFilter?.(e.target.value as 'all' | 'healthy' | 'unhealthy')}
+          aria-label="Filtrar por salud de modelo"
+        >
+          <option value="all">🟢 Todos</option>
+          <option value="healthy">🟢 Saludables</option>
+          <option value="unhealthy">🔴 Con errores</option>
+        </select>
       </div>
 
       <div className="stats" aria-live="polite" aria-atomic="true">

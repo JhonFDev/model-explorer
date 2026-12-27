@@ -7,7 +7,11 @@ import { useCallback, useMemo, useState } from 'react';
 import type { ReactElement } from 'react';
 import { Grid } from 'react-window';
 import type { CellComponentProps } from 'react-window';
-import type { Model, ModelOverride } from '../types/models';
+import type {
+  Model,
+  ModelOverride,
+  ModelHealthStatus,
+} from '../types/models';
 import { ModelCard } from './ModelCard';
 import './ModelGrid.css';
 
@@ -19,6 +23,15 @@ interface ModelGridProps {
   getModelOverride?: (modelId: string) => ModelOverride | undefined;
   effectiveModelCost?: (modelId: string) => 'free' | 'paid';
   showToast?: (message: string, type?: 'info' | 'success' | 'warn', duration?: number) => void;
+  isModelFavorite?: (modelId: string) => boolean;
+  toggleModelFavorite?: (modelId: string) => boolean;
+  getModelHealth?: (modelId: string) => ModelHealthStatus;
+  setModelHealth?: (
+    modelId: string,
+    health: ModelHealthStatus,
+    opts?: { lastErrorAt?: string; lastErrorMessage?: string },
+  ) => void;
+  resetModelHealth?: (modelId: string) => void;
 }
 
 interface CellDataProps {
@@ -30,6 +43,15 @@ interface CellDataProps {
   getModelOverride?: (modelId: string) => ModelOverride | undefined;
   effectiveModelCost?: (modelId: string) => 'free' | 'paid';
   showToast?: (message: string, type?: 'info' | 'success' | 'warn', duration?: number) => void;
+  isModelFavorite?: (modelId: string) => boolean;
+  toggleModelFavorite?: (modelId: string) => boolean;
+  getModelHealth?: (modelId: string) => ModelHealthStatus;
+  setModelHealth?: (
+    modelId: string,
+    health: ModelHealthStatus,
+    opts?: { lastErrorAt?: string; lastErrorMessage?: string },
+  ) => void;
+  resetModelHealth?: (modelId: string) => void;
 }
 
 // Minimum cell width, gap included; cells stretch evenly to fill the grid.
@@ -50,7 +72,12 @@ function CellComponent({
   getModelOverride,
   effectiveModelCost,
   showToast,
-}: CellComponentProps<CellDataProps>): ReactElement {
+  isModelFavorite,
+  toggleModelFavorite,
+  getModelHealth,
+  setModelHealth,
+  resetModelHealth,
+}: CellComponentProps<CellDataProps>): ReactElement { 
   const index = rowIndex * columnCount + columnIndex;
   const model = models[index];
 
@@ -66,6 +93,11 @@ function CellComponent({
         getModelOverride={getModelOverride}
         effectiveModelCost={effectiveModelCost}
         showToast={showToast}
+        isModelFavorite={isModelFavorite}
+        toggleModelFavorite={toggleModelFavorite}
+        getModelHealth={getModelHealth}
+        setModelHealth={setModelHealth}
+        resetModelHealth={resetModelHealth}
       />
     </div>
   );
@@ -98,6 +130,11 @@ export function ModelGrid({
       getModelOverride,
       effectiveModelCost,
       showToast,
+      isModelFavorite,
+      toggleModelFavorite,
+      getModelHealth,
+      setModelHealth,
+      resetModelHealth,
     }),
     [
       models,
@@ -108,6 +145,11 @@ export function ModelGrid({
       getModelOverride,
       effectiveModelCost,
       showToast,
+      isModelFavorite,
+      toggleModelFavorite,
+      getModelHealth,
+      setModelHealth,
+      resetModelHealth,
     ]
   );
 

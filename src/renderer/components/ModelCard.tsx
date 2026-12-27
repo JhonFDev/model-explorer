@@ -6,7 +6,13 @@
  */
 
 import React, { useCallback, useState } from 'react';
-import type { Model, ModelOverride, ModelCostOverride } from '../types/models';
+import type {
+  Model,
+  ModelOverride,
+  ModelCostOverride,
+  ModelHealthStatus,
+} from '../types/models';
+import { getEffectivePrice } from '../services/modelFilters';
 import './ModelCard.css';
 
 interface ModelCardProps {
@@ -17,7 +23,25 @@ interface ModelCardProps {
   getModelOverride?: (modelId: string) => ModelOverride | undefined;
   effectiveModelCost?: (modelId: string) => 'free' | 'paid';
   showToast?: (message: string, type?: 'info' | 'success' | 'warn', duration?: number) => void;
+  isModelFavorite?: (modelId: string) => boolean;
+  toggleModelFavorite?: (modelId: string) => boolean;
+  getModelHealth?: (modelId: string) => ModelHealthStatus;
+  setModelHealth?: (
+    modelId: string,
+    health: ModelHealthStatus,
+    opts?: { lastErrorAt?: string; lastErrorMessage?: string },
+  ) => void;
+  resetModelHealth?: (modelId: string) => void;
 }
+
+const HEALTH_BADGE_STYLE: Record<ModelHealthStatus, { label: string; color: string }> = {
+  healthy: { label: 'OK', color: 'var(--accent)' },
+  timeout: { label: 'Timeout', color: '#ff6b6b' },
+  rate_limited: { label: '429 Rate Limit', color: '#ffa726' },
+  safety_blocked: { label: '422 Safety', color: '#ff7043' },
+  provider_error: { label: 'Error', color: '#ef5350' },
+  out_of_service: { label: 'Off', color: '#9e9e9e' },
+};
 
 const API_ICONS: Record<string, React.ReactNode> = {
   'openai-completions': (
@@ -94,9 +118,16 @@ export function ModelCard({
   getModelOverride,
   effectiveModelCost,
   showToast,
-}: ModelCardProps) {
+  isModelFavorite,
+  toggleModelFavorite,
+  getModelHealth,
+  setModelHealth,
+  resetModelHealth,
+}: ModelCardProps) { 
   const override = getModelOverride?.(model.id);
   const effectiveCost = effectiveModelCost ? effectiveModelCost(model.id) : model.costCategory;
+  const health = getModelHealth?.(model.id) ?? 'healthy';
+  const healthBadge = HEALTH_BADGE_STYLE[health];
 
   const capabilities = [
     { id: 'reasoning', active: model.capabilities.reasoning },
@@ -171,6 +202,30 @@ export function ModelCard({
     showToast?.('Overrides restablecidos', 'info');
   }, [model.id, resetModelOverride, showToast]);
 
+  const handleToggleFavorite = useCallback(() => {
+    const next = toggleModelFavorite?.(model.id);
+    setMenuOpen(false);
+    showToast?.(next ? 'Añadido a favoritos' : 'Quitado de favoritos', 'info');
+  }, [model.id, toggleModelFavorite, showToast]);
+
+  const handleSetHealth = useCallback(
+    (health: ModelHealthStatus) => {
+      setModelHealth?.(model.id, health, {
+        lastErrorAt: new Date().toISOString(),
+        lastErrorMessage: HEALTH_BADGE_STYLE[health].label,
+      });
+      setMenuOpen(false);
+      showToast?.(`Salud: ${HEALTH_BADGE_STYLE[health].label}`, 'warn');
+    },
+    [model.id, setModelHealth, showToast]
+  );
+
+  const handleResetHealth = useCallback(() => {
+    resetModelHealth?.(model.id);
+    setMenuOpen(false);
+    showToast?.('Salud restablecida', 'success');
+  }, [model.id, resetModelHealth, showToast]);
+
   const toggleMenu = () => {
     if (!setModelOverride) return;
     setMenuOpen(!menuOpen);
@@ -196,6 +251,42 @@ export function ModelCard({
       <div className="model-header">
         <h2 className="model-name">{model.name}</h2>
         <span className="model-provider">{model.providerId === 'nvidia' ? 'NVIDIA' : 'OpenRouter'}</span>
+        {isModelFavorite?.(model.id) ? (
+          <button
+            className="action-btn action-btn-favorite active"
+            onClick={(e) => {
+              e.stopPropagation();
+              handleToggleFavorite();
+            }}
+            title="Quitar de favoritos"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="none">
+              <polygon points="12 2 15 8 22 9 17 14 18 22 12 18 6 22 7 14 2 9 9 8" />
+            </svg>
+          </button>
+        ) : (
+          <button
+            className="action-btn action-btn-favorite"
+            onClick={(e) => {
+              e.stopPropagation();
+              handleToggleFavorite();
+            }}
+            title="Añadir a favoritos"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <polygon points="12 2 15 8 22 9 17 14 18 22 12 18 6 22 7 14 2 9 9 8" />
+            </svg>
+          </button>
+        )}
+        {health !== 'healthy' && (
+          <span
+            className="health-badge"
+            style={{ color: healthBadge?.color }}
+            title={healthBadge?.label}
+          >
+            {healthBadge?.label}
+          </span>
+        )}
       </div>
 
       <div className="model-meta">
@@ -342,6 +433,45 @@ export function ModelCard({
               );
             })}
           </div>
+          <div className="override-menu-section">
+            <span className="override-menu-label">Salud / Errores</span>
+            <button
+              className={`override-menu-item health-set-healthy ${health === 'healthy' ? 'active' : ''}`}
+              onClick={() => handleSetHealth('healthy')}
+            >
+              ✓ Saludable
+            </button>
+            <button
+              className={`override-menu-item health-set-timeout ${health === 'timeout' ? 'active' : ''}`}
+              onClick={() => handleSetHealth('timeout')}
+            >
+              ⏱ Timeout
+            </button>
+            <button
+              className={`override-menu-item health-set-rate_limited ${health === 'rate_limited' ? 'active' : ''}`}
+              onClick={() => handleSetHealth('rate_limited')}
+            >
+              429 Rate Limit
+            </button>
+            <button
+              className={`override-menu-item health-set-safety_blocked ${health === 'safety_blocked' ? 'active' : ''}`}
+              onClick={() => handleSetHealth('safety_blocked')}
+            >
+              422 Safety
+            </button>
+            <button
+              className={`override-menu-item health-set-provider_error ${health === 'provider_error' ? 'active' : ''}`}
+              onClick={() => handleSetHealth('provider_error')}
+            >
+              Error
+            </button>
+            <button
+              className={`override-menu-item health-set-out_of_service ${health === 'out_of_service' ? 'active' : ''}`}
+              onClick={() => handleSetHealth('out_of_service')}
+            >
+              Fuera de servicio
+            </button>
+          </div>
           <div className="override-menu-section override-menu-section-actions">
             <button
               className="override-menu-item override-menu-item-reset"
@@ -354,6 +484,12 @@ export function ModelCard({
               onClick={handleHide}
             >
               Ocultar modelo
+            </button>
+            <button
+              className="override-menu-item override-menu-item-reset"
+              onClick={handleResetHealth}
+            >
+              Restablecer salud
             </button>
           </div>
         </div>

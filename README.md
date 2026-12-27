@@ -53,6 +53,12 @@ npm run typecheck    # tsc --noEmit (scope-relevant files are clean)
 npm run lint         # oxlint + oxfmt
 ```
 
+## What's new in v1.3.0
+
+- **Favoritos por modelo** — Botón estrella (★/☆) en Cards, Table y menú de Acciones. Filtro «★ Favoritos» en el header. Persistido en `localStorage`, sobrevive a `Refresh models` y recargas.
+- **Estado de salud / errores por modelo** — Marca manualmente modelos como `Timeout`, `429 Rate Limit`, `422 Safety Blocked`, `Error de proveedor` o `Fuera de servicio` desde el menú Acciones. Badge visual rojo/naranja/gris con tooltip en Cards y Table. Filtro de salud (Todos / Saludables / Con errores) en el header. No interfiere con overrides de precio/capacidades.
+- **Persistencia localStorage** — Favoritos y salud se guardan por `model.id` y persisten entre sesiones y refrescos de datos.
+
 ## What's new in v1.2.0
 
 - **Manual per-model overrides** — From the Actions (⊞) button on any model row/card, you can force a model's cost to `Paid` or `Free` regardless of what the provider reports, disable individual capabilities (e.g. mark `Image` as non-functional), or hide a model entirely. Overrides persist in `localStorage` and survive app reloads and data refreshes.
@@ -113,6 +119,7 @@ Version history:
 | `v1.2.1` | Deduplicate filteredModels by model.id, fix Table cost filter, remove redundant useEffect, fix stats counters |
 | `v1.2.2` | Unify effective price logic: getEffectivePrice() single source of truth for badge, filter, and counters |
 | `v1.2.3` | Fix showToast ReferenceError in ComparisonTable Actions menu, counter alignment with active price filter |
+| `v1.3.0` | Favoritos (★) por modelo con filtro, estado de salud/errores (Timeout, 429, 422, Error, Off) con badge visual, filtrado por salud, persistencia en localStorage |
 
 ## Contributing
 

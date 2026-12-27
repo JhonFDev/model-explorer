@@ -4,7 +4,11 @@
  * Keyed by model.id so overrides survive app reloads and model list refreshes.
  */
 
-import type { ModelOverride, ModelOverridesStore } from '../types/models';
+import type {
+  ModelHealthStatus,
+  ModelOverride,
+  ModelOverridesStore,
+} from '../types/models';
 
 const STORAGE_KEY = 'model-explorer:model-overrides';
 
@@ -68,4 +72,87 @@ export function clearAllOverrides(): void {
   } catch {
     // fail silently
   }
+}
+
+/**
+ * Toggle the favorite flag for a single model.
+ */
+export function toggleFavorite(modelId: string): boolean {
+  const store = loadOverrides();
+  const existing = store[modelId] ?? {};
+  const next = !existing.favorite;
+  store[modelId] = { ...existing, favorite: next };
+  saveOverrides(store);
+  return next;
+}
+
+/**
+ * Get the favorite flag for a single model.
+ */
+export function isFavorite(modelId: string): boolean {
+  return !!loadOverrides()[modelId]?.favorite;
+}
+
+/**
+ * Set the health status for a single model.
+ */
+export function setHealth(
+  modelId: string,
+  health: ModelHealthStatus,
+  opts?: { lastErrorAt?: string; lastErrorMessage?: string },
+): void {
+  const store = loadOverrides();
+  const existing = store[modelId] ?? {};
+  store[modelId] = {
+    ...existing,
+    health,
+    lastErrorAt: opts?.lastErrorAt ?? existing.lastErrorAt,
+    lastErrorMessage: opts?.lastErrorMessage ?? existing.lastErrorMessage,
+  };
+  saveOverrides(store);
+}
+
+/**
+ * Reset the health status for a single model (back to healthy).
+ */
+export function resetHealth(modelId: string): void {
+  const store = loadOverrides();
+  const existing = store[modelId] ?? {};
+  store[modelId] = {
+    ...existing,
+    health: 'healthy',
+    lastErrorAt: undefined,
+    lastErrorMessage: undefined,
+  };
+  saveOverrides(store);
+}
+
+/**
+ * Get the health status for a single model (defaults to 'healthy').
+ */
+export function getHealth(modelId: string): ModelHealthStatus {
+  return loadOverrides()[modelId]?.health ?? 'healthy';
+}
+
+/**
+ * Get all favorite model IDs.
+ */
+export function getFavoriteIds(): string[] {
+  const store = loadOverrides();
+  return Object.entries(store)
+    .filter(([, override]) => override.favorite)
+    .map(([id]) => id);
+}
+
+/**
+ * Get all models with a non-healthy status.
+ */
+export function getUnhealthyIds(): string[] {
+  const store = loadOverrides();
+  return Object.entries(store)
+    .filter(
+      ([, override]) =>
+        override.health && override.health !== 'healthy',
+    )
+    .map(([id]) => id);
 }

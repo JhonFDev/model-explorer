@@ -103,6 +103,22 @@ export interface ModelFilters {
   minContextWindow?: number;
   maxCostPer1kTokens?: number;
   searchQuery?: string;
+  /** Show only favorite models. */
+  favoriteOnly?: boolean;
+  /** 'all' | 'healthy' | 'unhealthy' — filter by health status. */
+  healthFilter?: 'all' | 'healthy' | 'unhealthy';
+}
+
+/**
+ * A Model augmented with derived favorite and health flags.
+ * These are computed at render time from overrides, not stored on the model itself.
+ */
+export interface ModelView {
+  model: Model;
+  isFavorite: boolean;
+  health: ModelHealthStatus;
+  lastErrorAt?: string;
+  lastErrorMessage?: string;
 }
 
 export interface ModelsState {
@@ -132,9 +148,18 @@ export interface ThemeState {
 
 /**
  * Manual per-model overrides persisted in localStorage.
- * Users can override cost category and capabilities locally.
+ * Users can override cost category, capabilities, cost category, favorite,
+ * and health status locally.
  */
 export type ModelCostOverride = 'auto' | 'paid' | 'free';
+
+export type ModelHealthStatus =
+  | 'healthy'
+  | 'timeout'
+  | 'rate_limited'
+  | 'safety_blocked'
+  | 'provider_error'
+  | 'out_of_service';
 
 export interface ModelCapabilityOverride {
   [capability: string]: 'auto' | 'disabled';
@@ -144,6 +169,14 @@ export interface ModelOverride {
   cost?: ModelCostOverride;
   capabilities?: ModelCapabilityOverride;
   hidden?: boolean;
+  /** Manual favorite flag; persisted independently of overrides. */
+  favorite?: boolean;
+  /** Manual health override; 'healthy' clears any detected error. */
+  health?: ModelHealthStatus;
+  /** ISO timestamp of the last detected error (manual or automatic). */
+  lastErrorAt?: string;
+  /** Short human-readable error message for tooltips. */
+  lastErrorMessage?: string;
 }
 
 export interface ModelOverridesStore {

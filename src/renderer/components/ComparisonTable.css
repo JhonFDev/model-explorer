@@ -476,3 +476,34 @@ td {
   padding-bottom: var(--space-2);
   margin-bottom: var(--space-2);
 }
+
+.health-badge {
+  display: inline-block;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-md);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  margin-left: var(--space-2);
+  background: color-mix(in srgb, currentColor 15%, transparent);
+}
+
+.action-btn-favorite {
+  padding: var(--space-2);
+  color: var(--muted);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.action-btn-favorite:hover {
+  color: var(--accent);
+}
+
+.action-btn-favorite.active {
+  color: var(--accent);
+}
+
+.action-btn-favorite.active:hover {
+  color: var(--accent);
+}

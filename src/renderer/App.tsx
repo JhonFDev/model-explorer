@@ -31,7 +31,13 @@ function App() {
     refresh,
     setFilters,
     clearFilters,
-    stats,
+    setFavoriteFilter,
+    setHealthFilter,
+    toggleModelFavorite,
+    setModelHealth,
+    resetModelHealth,
+    getModelHealth,
+    isModelFavorite,
     setModelOverride,
     resetModelOverride,
     getModelOverride,
@@ -105,6 +111,11 @@ function App() {
       getModelOverride={getModelOverride}
       effectiveModelCost={effectiveModelCost}
       showToast={show}
+      isModelFavorite={isModelFavorite}
+      toggleModelFavorite={toggleModelFavorite}
+      getModelHealth={getModelHealth}
+      setModelHealth={setModelHealth}
+      resetModelHealth={resetModelHealth}
     />
   ) : view === 'table' ? (
     <ComparisonTable
@@ -116,6 +127,11 @@ function App() {
       getModelOverride={getModelOverride}
       effectiveModelCost={effectiveModelCost}
       showToast={show}
+      isModelFavorite={isModelFavorite}
+      toggleModelFavorite={toggleModelFavorite}
+      getModelHealth={getModelHealth}
+      setModelHealth={setModelHealth}
+      resetModelHealth={resetModelHealth}
     />
   ) : (
     <SideBySideCompare
@@ -158,6 +174,10 @@ function App() {
             providers={providerTabs}
             view={view}
             onViewChange={setView}
+            favoriteOnly={filters.favoriteOnly || false}
+            onToggleFavorite={(fav) => setFavoriteFilter(fav)}
+            healthFilter={filters.healthFilter || 'all'}
+            onSetHealthFilter={(hf) => setHealthFilter(hf)}
           />
 
           {viewContent}

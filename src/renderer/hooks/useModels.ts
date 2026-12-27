@@ -14,6 +14,8 @@ import type {
   ModelCostOverride,
   CostCategory,
   CapabilityFlags,
+  ModelHealthStatus,
+  ModelView,
 } from '../types/models';
 import { processModels } from '../services/modelStore';
 import { applyFilters, getEffectivePrice } from '../services/modelFilters';
@@ -22,6 +24,13 @@ import {
   saveOverrides,
   setOverride,
   removeOverride,
+  toggleFavorite,
+  isFavorite,
+  setHealth,
+  resetHealth,
+  getHealth,
+  getFavoriteIds,
+  getUnhealthyIds,
 } from '../services/modelOverrides';
 
 const DEFAULT_FILTERS: ModelFilters = {
@@ -76,9 +85,21 @@ function isHidden(model: Model, overrides: Record<string, ModelOverride>): boole
 
 
 export function useModels(): ModelsState & {
+  filters: ModelFilters;
   refresh: () => Promise<void>;
   setFilters: (filters: Partial<ModelFilters>) => void;
   clearFilters: () => void;
+  setFavoriteFilter: (favoriteOnly: boolean) => void;
+  setHealthFilter: (healthFilter: 'all' | 'healthy' | 'unhealthy') => void;
+  toggleModelFavorite: (modelId: string) => boolean;
+  setModelHealth: (
+    modelId: string,
+    health: ModelHealthStatus,
+    opts?: { lastErrorAt?: string; lastErrorMessage?: string },
+  ) => void;
+  resetModelHealth: (modelId: string) => void;
+  getModelHealth: (modelId: string) => ModelHealthStatus;
+  isModelFavorite: (modelId: string) => boolean;
   setModelOverride: (
     modelId: string,
     override: Partial<ModelOverride>,
@@ -99,6 +120,7 @@ export function useModels(): ModelsState & {
   });
 
   const [overrides, setOverridesState] = useState<Record<string, ModelOverride>>({});
+  const [filters, setFiltersState] = useState<ModelFilters>(DEFAULT_FILTERS);
 
   // Load persisted overrides on init
   useEffect(() => {
@@ -169,15 +191,30 @@ export function useModels(): ModelsState & {
   // single source of truth — it is returned directly (not via state) so it
   // recalculates immediately whenever filters, overrides, or allModels change.
   const filteredModels = useMemo(() => {
-    const filtered = applyFilters(state.allModels, state.filters, overrides);
+    const filtered = applyFilters(state.allModels, filters, overrides);
     const visible = filtered.filter((m) => !isHidden(m, overrides));
+
+    // Favorite filter
+    if (filters.favoriteOnly) {
+      const favoriteSet = new Set(getFavoriteIds());
+      return visible.filter((m) => favoriteSet.has(m.id));
+    }
+
+    // Health filter
+    if (filters.healthFilter === 'healthy') {
+      return visible.filter((m) => getHealth(m.id) === 'healthy');
+    }
+    if (filters.healthFilter === 'unhealthy') {
+      return visible.filter((m) => getHealth(m.id) !== 'healthy');
+    }
+
     const seen = new Set<string>();
     return visible.filter((m) => {
       if (seen.has(m.id)) return false;
       seen.add(m.id);
       return true;
     });
-  }, [state.allModels, state.filters, overrides]);
+  }, [state.allModels, filters, overrides]);
 
   // Stats recalculated from the filtered (visible) set so counters match
   // exactly what Cards / Table / Compare render on screen.
@@ -192,17 +229,57 @@ export function useModels(): ModelsState & {
   }, [filteredModels, overrides]);
 
   const setFilters = useCallback((newFilters: Partial<ModelFilters>) => {
-    setState((prev) => ({
+    setFiltersState((prev) => ({
       ...prev,
-      filters: { ...prev.filters, ...newFilters },
+      ...newFilters,
     }));
   }, []);
 
   const clearFilters = useCallback(() => {
-    setState((prev) => ({
+    setFiltersState(DEFAULT_FILTERS);
+  }, []);
+
+  const setFavoriteFilter = useCallback((favoriteOnly: boolean) => {
+    setFiltersState((prev) => ({
       ...prev,
-      filters: DEFAULT_FILTERS,
+      favoriteOnly,
     }));
+  }, []);
+
+  const setHealthFilter = useCallback((healthFilter: 'all' | 'healthy' | 'unhealthy') => {
+    setFiltersState((prev) => ({
+      ...prev,
+      healthFilter,
+    }));
+  }, []);
+
+  const toggleModelFavorite = useCallback((modelId: string) => {
+    const next = toggleFavorite(modelId);
+    // If filtering by favorites and we just unfavorited, auto-switch to show all
+    setFiltersState((prev) => ({
+      ...prev,
+      favoriteOnly: prev.favoriteOnly ? next : prev.favoriteOnly,
+    }));
+    return next;
+  }, []);
+
+  const setModelHealth = useCallback(
+    (modelId: string, health: ModelHealthStatus, opts?: { lastErrorAt?: string; lastErrorMessage?: string }) => {
+      setHealth(modelId, health, opts);
+    },
+    [],
+  );
+
+  const resetModelHealth = useCallback((modelId: string) => {
+    resetHealth(modelId);
+  }, []);
+
+  const getModelHealth = useCallback((modelId: string) => {
+    return getHealth(modelId);
+  }, []);
+
+  const isModelFavorite = useCallback((modelId: string) => {
+    return isFavorite(modelId);
   }, []);
 
   const setModelOverride = useCallback(
@@ -249,11 +326,19 @@ export function useModels(): ModelsState & {
   // state) so Cards / Table / Compare always receive the recalculated list.
   return {
     ...state,
+    filters,
     filteredModels,
     stats,
     refresh,
     setFilters,
     clearFilters,
+    setFavoriteFilter,
+    setHealthFilter,
+    toggleModelFavorite,
+    setModelHealth,
+    resetModelHealth,
+    getModelHealth,
+    isModelFavorite,
     setModelOverride,
     resetModelOverride,
     getModelOverride,

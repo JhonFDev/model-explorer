@@ -250,27 +250,29 @@ export function ModelCard({
         <div className="override-menu">
           <div className="override-menu-section">
             <span className="override-menu-label">Precio / Costo</span>
-            <div className="cost-toggle-group">
+            <button
+              className={`override-menu-item cost-toggle-auto w-full ${!override?.cost ? 'active' : ''}`}
+              onClick={() => handleSetCost('auto')}
+            >
+              Automático (del proveedor)
+            </button>
+            <div className="cost-segmented">
               <button
-                className={`override-menu-item cost-toggle-auto ${!override?.cost ? 'active' : ''}`}
-                onClick={() => handleSetCost('auto')}
-              >
-                Automático (del proveedor)
-              </button>
-              <div
-                className={`cost-toggle ${override?.cost === 'paid' ? 'paid' : override?.cost === 'free' ? 'free' : 'auto'}`}
+                className={`cost-seg-btn ${override?.cost === 'free' ? 'active' : ''}`}
                 onClick={() => {
-                  const next = !override?.cost ? 'paid' : override?.cost === 'paid' ? 'free' : 'auto';
-                  handleSetCost(next);
+                  handleSetCost(override?.cost === 'free' ? 'auto' : 'free');
                 }}
-                role="switch"
-                aria-checked={override?.cost === 'paid'}
-                aria-label="Override de costo: Free / Paid"
               >
-                <span className="cost-toggle-thumb"></span>
-                <span className="cost-toggle-label cost-toggle-free">Free</span>
-                <span className="cost-toggle-label cost-toggle-paid">Paid</span>
-              </div>
+                Free
+              </button>
+              <button
+                className={`cost-seg-btn ${override?.cost === 'paid' ? 'active' : ''}`}
+                onClick={() => {
+                  handleSetCost(override?.cost === 'paid' ? 'auto' : 'paid');
+                }}
+              >
+                Paid
+              </button>
             </div>
           </div>
           <div className="override-menu-section">

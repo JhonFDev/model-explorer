@@ -312,96 +312,79 @@
   background: color-mix(in srgb, var(--error) 10%, var(--bg));
 }
 
-/* --- Cost toggle switch --- */
-.cost-toggle-group {
-  display: flex;
-  gap: var(--space-1);
-  align-items: center;
-  margin-top: var(--space-1);
-}
-
+/* --- Cost segmented control [Free | Paid] --- */
 .cost-toggle-auto {
   width: 100%;
   text-align: left;
   justify-content: flex-start;
+  padding: var(--space-2) var(--space-3);
 }
 
-.cost-toggle {
-  position: relative;
-  width: 76px;
-  height: 28px;
-  background: color-mix(in srgb, var(--text) 12%, var(--bg));
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  cursor: pointer;
+.cost-segmented {
   display: flex;
-  align-items: center;
-  padding: 2px;
-  box-sizing: border-box;
-  user-select: none;
-  transition: border-color var(--duration-fast);
+  gap: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--bg);
 }
 
-.cost-toggle:hover {
-  border-color: var(--muted-strong);
-}
-
-.cost-toggle.auto {
-  border-color: var(--border);
-}
-
-.cost-toggle.free {
-  border-color: var(--free-badge);
-  background: color-mix(in srgb, var(--free-badge) 12%, var(--bg));
-}
-
-.cost-toggle.paid {
-  border-color: var(--paid-badge);
-  background: color-mix(in srgb, var(--paid-badge) 12%, var(--bg));
-}
-
-.cost-toggle-thumb {
-  width: 20px;
-  height: 20px;
-  background: var(--text);
-  border-radius: 50%;
-  transition: transform var(--duration-fast) var(--ease-out);
-}
-
-.cost-toggle.auto .cost-toggle-thumb {
-  transform: translateX(0);
-  background: var(--muted);
-}
-
-.cost-toggle.free .cost-toggle-thumb {
-  transform: translateX(0);
-  background: var(--free-badge);
-}
-
-.cost-toggle.paid .cost-toggle-thumb {
-  transform: translateX(48px);
-  background: var(--paid-badge);
-}
-
-.cost-toggle-label {
+.cost-seg-btn {
+  flex: 1;
+  padding: var(--space-1) var(--space-2);
+  border: none;
+  background: transparent;
+  color: var(--muted);
   font-size: var(--text-xs);
   font-weight: 600;
-  color: var(--muted);
-  pointer-events: none;
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
+  cursor: pointer;
+  text-align: center;
+  transition: all var(--duration-fast);
 }
 
-.cost-toggle-label.cost-toggle-free {
-  left: 8px;
-}
-
-.cost-toggle-label.cost-toggle-paid {
-  right: 8px;
-}
-
-.cost-toggle.free .cost-toggle-label.cost-toggle-free,
-.cost-toggle.paid .cost-toggle-label.cost-toggle-paid {
+.cost-seg-btn:hover {
+  background: var(--card-hover);
   color: var(--text);
+}
+
+.cost-seg-btn.active {
+  background: var(--bg);
+  color: var(--text);
+  border-bottom: 2px solid var(--accent);
+}
+
+.cost-seg-btn.active.free {
+  color: var(--free-badge);
+  border-bottom-color: var(--free-badge);
+}
+
+.cost-seg-btn.active.paid {
+  color: var(--paid-badge);
+  border-bottom-color: var(--paid-badge);
+}
+
+.cost-seg-btn:first-child {
+  border-right: 1px solid var(--border);
+}
+
+/* --- Popover width and section spacing --- */
+.override-menu {
+  min-width: 240px;
+  padding: var(--space-3);
+}
+
+.override-menu-section + .override-menu-section {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+
+.override-menu-label {
+  margin-bottom: var(--space-1);
+}
+
+.override-menu-item.cost-toggle-auto {
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 40%, transparent);
+  padding-bottom: var(--space-2);
+  margin-bottom: var(--space-2);
 }

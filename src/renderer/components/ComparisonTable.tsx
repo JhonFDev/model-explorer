@@ -168,31 +168,34 @@ export function ComparisonTable({
       <div className="override-menu">
         <div className="override-menu-section">
           <span className="override-menu-label">Precio / Costo</span>
-          <div className="cost-toggle-group">
+          <button
+            className={`override-menu-item cost-toggle-auto w-full ${!override?.cost ? 'active' : ''}`}
+            onClick={() => {
+              setModelOverride(model.id, { cost: 'auto' });
+              setOpenMenuModelId(null);
+            }}
+          >
+            Automático (del proveedor)
+          </button>
+          <div className="cost-segmented">
             <button
-              className={`override-menu-item cost-toggle-auto ${!override?.cost ? 'active' : ''}`}
+              className={`cost-seg-btn ${override?.cost === 'free' ? 'active' : ''}`}
               onClick={() => {
-                setModelOverride(model.id, { cost: 'auto' });
+                setModelOverride(model.id, { cost: override?.cost === 'free' ? 'auto' : 'free' });
                 setOpenMenuModelId(null);
               }}
             >
-              Automático (del proveedor)
+              Free
             </button>
-            <div
-              className={`cost-toggle ${override?.cost === 'paid' ? 'paid' : override?.cost === 'free' ? 'free' : 'auto'}`}
+            <button
+              className={`cost-seg-btn ${override?.cost === 'paid' ? 'active' : ''}`}
               onClick={() => {
-                const next = !override?.cost ? 'paid' : override?.cost === 'paid' ? 'free' : 'auto';
-                setModelOverride(model.id, { cost: next });
+                setModelOverride(model.id, { cost: override?.cost === 'paid' ? 'auto' : 'paid' });
                 setOpenMenuModelId(null);
               }}
-              role="switch"
-              aria-checked={override?.cost === 'paid'}
-              aria-label="Override de costo: Free / Paid"
             >
-              <span className="cost-toggle-thumb"></span>
-              <span className="cost-toggle-label cost-toggle-free">Free</span>
-              <span className="cost-toggle-label cost-toggle-paid">Paid</span>
-            </div>
+              Paid
+            </button>
           </div>
         </div>
         <div className="override-menu-section">

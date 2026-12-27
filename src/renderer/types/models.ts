@@ -129,3 +129,23 @@ export interface ThemeState {
   loading: boolean;
   error?: string;
 }
+
+/**
+ * Manual per-model overrides persisted in localStorage.
+ * Users can override cost category and capabilities locally.
+ */
+export type ModelCostOverride = 'auto' | 'paid' | 'free';
+
+export interface ModelCapabilityOverride {
+  [capability: string]: 'auto' | 'disabled';
+}
+
+export interface ModelOverride {
+  cost?: ModelCostOverride;
+  capabilities?: ModelCapabilityOverride;
+  hidden?: boolean;
+}
+
+export interface ModelOverridesStore {
+  [modelId: string]: ModelOverride;
+}

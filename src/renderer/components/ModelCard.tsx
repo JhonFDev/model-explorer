@@ -1,14 +1,21 @@
 /**
  * ModelCard Component
  * Displays a single model in the grid view
+ * Supports manual per-model overrides (cost category, capabilities, hidden)
+ * via the Actions button menu.
  */
 
-import type { Model } from '../types/models';
+import React, { useState } from 'react';
+import type { Model, ModelOverride, ModelCostOverride } from '../types/models';
 import './ModelCard.css';
 
 interface ModelCardProps {
   model: Model;
   onClick?: () => void;
+  setModelOverride?: (modelId: string, override: Partial<ModelOverride>) => void;
+  resetModelOverride?: (modelId: string) => void;
+  getModelOverride?: (modelId: string) => ModelOverride | undefined;
+  effectiveModelCost?: (modelId: string) => 'free' | 'paid';
 }
 
 const API_ICONS: Record<string, React.ReactNode> = {
@@ -70,27 +77,83 @@ const CAPABILITY_ICONS: Record<string, React.ReactNode> = {
   ),
 };
 
-interface ModelCardProps {
-  model: Model;
-  onClick?: () => void;
-}
+const CAPABILITY_LABELS: Record<string, string> = {
+  text: 'Text',
+  image: 'Image',
+  audio: 'Audio',
+  reasoning: 'Reasoning',
+  tools: 'Tools',
+};
 
-export function ModelCard({ model, onClick }: ModelCardProps) {
+export function ModelCard({
+  model,
+  onClick,
+  setModelOverride,
+  resetModelOverride,
+  getModelOverride,
+  effectiveModelCost,
+}: ModelCardProps) {
+  const override = getModelOverride?.(model.id);
+  const effectiveCost = effectiveModelCost ? effectiveModelCost(model.id) : model.costCategory;
+
   const capabilities = [
-    model.capabilities.reasoning && 'reasoning',
-    model.capabilities.image && 'image',
-    model.capabilities.text && 'text',
-    model.capabilities.audio && 'audio',
-    model.capabilities.tools && 'tools',
-  ].filter(Boolean) as string[];
+    { id: 'reasoning', active: model.capabilities.reasoning },
+    { id: 'image', active: model.capabilities.image },
+    { id: 'text', active: model.capabilities.text },
+    { id: 'audio', active: model.capabilities.audio },
+    { id: 'tools', active: model.capabilities.tools },
+  ];
+
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  const isCostOverridden = override?.cost !== undefined;
+  const isCapabilityDisabled = (cap: string) =>
+    override?.capabilities?.[cap] === 'disabled';
+
+  const handleSetCost = (cost: ModelCostOverride) => {
+    setModelOverride?.(model.id, { cost });
+    setMenuOpen(false);
+  };
+
+  const handleToggleCapability = (cap: string) => {
+    const currentlyDisabled = override?.capabilities?.[cap] === 'disabled';
+    const next = { ...(override?.capabilities ?? {}) };
+    if (currentlyDisabled) {
+      delete next[cap];
+    } else {
+      next[cap] = 'disabled';
+    }
+    setModelOverride?.(model.id, { capabilities: next });
+    setMenuOpen(false);
+  };
+
+  const handleHide = () => {
+    setModelOverride?.(model.id, { hidden: true });
+    setMenuOpen(false);
+  };
+
+  const handleReset = () => {
+    resetModelOverride?.(model.id);
+    setMenuOpen(false);
+  };
+
+  const toggleMenu = () => {
+    if (!setModelOverride) return;
+    setMenuOpen(!menuOpen);
+  };
 
   return (
     <article
-      className="model-card"
+      className={`model-card${menuOpen ? ' menu-open' : ''}`}
       role="listitem"
       tabIndex={0}
       onClick={onClick}
-      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick?.(); } }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onClick?.();
+        }
+      }}
     >
       <div className="model-header">
         <h2 className="model-name">{model.name}</h2>
@@ -121,17 +184,38 @@ export function ModelCard({ model, onClick }: ModelCardProps) {
       </div>
 
       <div className="model-capabilities">
-        {capabilities.map((cap) => (
-          <span key={cap} className={`capability ${model.capabilities[cap as keyof typeof model.capabilities] ? 'has' : ''}`}>
-            {CAPABILITY_ICONS[cap]}
-            {cap.charAt(0).toUpperCase() + cap.slice(1)}
-          </span>
-        ))}
+        {capabilities.map(({ id, active }) => {
+          const disabled = active && isCapabilityDisabled(id);
+          return (
+            <span
+              key={id}
+              className={`capability ${disabled ? 'overridden-disabled' : active ? 'has' : ''}`}
+              title={
+                disabled
+                  ? `${CAPABILITY_LABELS[id]} (anulado manualmente)`
+                  : CAPABILITY_LABELS[id]
+              }
+            >
+              {CAPABILITY_ICONS[id]}
+              {disabled && <span className="override-mark">✕</span>}
+              {CAPABILITY_LABELS[id]}
+            </span>
+          );
+        })}
       </div>
 
       <div className="model-footer">
-        <span className={`cost-badge ${model.costCategory}`}>
-          {model.costCategory === 'free' ? (
+        <span
+          className={`cost-badge ${effectiveCost}${isCostOverridden ? ' overridden' : ''}`}
+          title={
+            isCostOverridden
+              ? `Costo anulado manualmente: ${effectiveCost}`
+              : effectiveCost === 'free'
+                ? 'Free'
+                : `Paid — ~$${model.estimatedCostPer1kTokens?.toFixed(4) || '0'}/1K`
+          }
+        >
+          {effectiveCost === 'free' ? (
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5}>
               <polyline points="20 6 9 17 4 12" />
             </svg>
@@ -142,11 +226,83 @@ export function ModelCard({ model, onClick }: ModelCardProps) {
               <line x1="8" y1="12" x2="16" y2="12" />
             </svg>
           )}
-          {model.costCategory === 'free' ? 'Free' : `~$${model.estimatedCostPer1kTokens?.toFixed(4) || '0'}/1K`}
+          {effectiveCost === 'free' ? 'Free' : `~$${model.estimatedCostPer1kTokens?.toFixed(4) || '0'}/1K`}
+          {isCostOverridden && <span className="override-mark">↻</span>}
         </span>
         <span className="model-context">{model.contextWindow != null ? `${model.contextWindow.toLocaleString()} ctx` : '—'}</span>
       </div>
 
+      <button
+        className="action-btn"
+        onClick={(e) => { e.stopPropagation(); toggleMenu(); }}
+        aria-label={`Acciones para ${model.name}`}
+        title="Acciones"
+      >
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+          <rect x="3" y="3" width="7" height="7" rx="1" />
+          <rect x="14" y="3" width="7" height="7" rx="1" />
+          <rect x="3" y="14" width="7" height="7" rx="1" />
+          <rect x="14" y="14" width="7" height="7" rx="1" />
+        </svg>
+      </button>
+
+      {menuOpen && setModelOverride && (
+        <div className="override-menu">
+          <div className="override-menu-section">
+            <span className="override-menu-label">Precio / Costo</span>
+            <button
+              className={`override-menu-item ${override?.cost === 'auto' || !override?.cost ? 'active' : ''}`}
+              onClick={() => handleSetCost('auto')}
+            >
+              Automático (del proveedor)
+            </button>
+            <button
+              className={`override-menu-item ${override?.cost === 'paid' ? 'active' : ''}`}
+              onClick={() => handleSetCost('paid')}
+            >
+              Forzar Paid
+            </button>
+            <button
+              className={`override-menu-item ${override?.cost === 'free' ? 'active' : ''}`}
+              onClick={() => handleSetCost('free')}
+            >
+              Forzar Free
+            </button>
+          </div>
+          <div className="override-menu-section">
+            <span className="override-menu-label">Capacidades</span>
+            {capabilities.map(({ id, active }) => {
+              const disabled = active && isCapabilityDisabled(id);
+              return (
+                <button
+                  key={id}
+                  className={`override-menu-item ${disabled ? 'active disabled' : ''}`}
+                  onClick={() => handleToggleCapability(id)}
+                >
+                  {disabled ? '✕ ' : ''}
+                  {CAPABILITY_LABELS[id]}
+                  {disabled && ' (anulado)'}
+                </button>
+              );
+            })}
+          </div>
+          <div className="override-menu-section override-menu-section-actions">
+            <button
+              className="override-menu-item override-menu-item-reset"
+              onClick={handleReset}
+            >
+              Restablecer modelo
+            </button>
+            <button
+              className="override-menu-item override-menu-item-hide"
+              onClick={handleHide}
+            >
+              Ocultar modelo
+            </button>
+          </div>
+        </div>
+      )}
     </article>
   );
 }
+

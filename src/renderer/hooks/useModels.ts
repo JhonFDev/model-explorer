@@ -1,12 +1,28 @@
 /**
  * useModels Hook
- * Manages model data, filtering, and categorization
+ * Manages model data, filtering, and categorization.
+ * Integrates per-model manual overrides (cost category, capabilities, hidden)
+ * persisted in localStorage via modelOverrides service.
  */
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import type { ModelFilters, ModelsState } from '../types/models';
+import type {
+  Model,
+  ModelFilters,
+  ModelsState,
+  ModelOverride,
+  ModelCostOverride,
+  CostCategory,
+  CapabilityFlags,
+} from '../types/models';
 import { processModels } from '../services/modelStore';
 import { applyFilters } from '../services/modelFilters';
+import {
+  loadOverrides,
+  saveOverrides,
+  setOverride,
+  removeOverride,
+} from '../services/modelOverrides';
 
 const DEFAULT_FILTERS: ModelFilters = {
   providers: [],
@@ -21,10 +37,58 @@ const DEFAULT_FILTERS: ModelFilters = {
   searchQuery: '',
 };
 
+/**
+ * Return the effective cost category for a model, applying manual override
+ * if one exists. Falls back to the provider-reported costCategory.
+ */
+function effectiveCostCategory(model: Model, overrides: Record<string, ModelOverride>): CostCategory {
+  const override = overrides[model.id];
+  if (override?.cost === 'paid') return 'paid';
+  if (override?.cost === 'free') return 'free';
+  return model.costCategory;
+}
+
+/**
+ * Return the effective capability flags for a model, applying manual
+ * overrides. A capability overridden to 'disabled' is treated as false.
+ */
+function effectiveCapabilities(
+  model: Model,
+  overrides: Record<string, ModelOverride>,
+): CapabilityFlags {
+  const override = overrides[model.id];
+  const caps = override?.capabilities;
+  if (!caps) return model.capabilities;
+
+  return {
+    text: caps.text === 'disabled' ? false : model.capabilities.text,
+    image: caps.image === 'disabled' ? false : model.capabilities.image,
+    audio: caps.audio === 'disabled' ? false : model.capabilities.audio,
+    reasoning: caps.reasoning === 'disabled' ? false : model.capabilities.reasoning,
+    tools: caps.tools === 'disabled' ? false : model.capabilities.tools,
+  };
+}
+
+/**
+ * Return true if the model is hidden by manual override.
+ */
+function isHidden(model: Model, overrides: Record<string, ModelOverride>): boolean {
+  return !!overrides[model.id]?.hidden;
+}
+
+
+
 export function useModels(): ModelsState & {
   refresh: () => Promise<void>;
   setFilters: (filters: Partial<ModelFilters>) => void;
   clearFilters: () => void;
+  setModelOverride: (
+    modelId: string,
+    override: Partial<ModelOverride>,
+  ) => void;
+  resetModelOverride: (modelId: string) => void;
+  getModelOverride: (modelId: string) => ModelOverride | undefined;
+  effectiveModelCost: (modelId: string) => CostCategory;
 } {
   const [state, setState] = useState<ModelsState>({
     providers: [],
@@ -36,6 +100,13 @@ export function useModels(): ModelsState & {
     // Stats start at 0, only populate after load
     stats: { free: 0, paid: 0, total: 0 },
   });
+
+  const [overrides, setOverridesState] = useState<Record<string, ModelOverride>>({});
+
+  // Load persisted overrides on init
+  useEffect(() => {
+    setOverridesState(loadOverrides());
+  }, []);
 
   const loadModels = useCallback(async () => {
     setState((prev) => ({ ...prev, loading: true, error: undefined }));
@@ -99,16 +170,28 @@ export function useModels(): ModelsState & {
     loadModels();
   }, [loadModels]);
 
-  // Filter models
-  const filteredModels = useMemo(
-    () => applyFilters(state.allModels, state.filters),
-    [state.allModels, state.filters],
-  );
+  // Derive filtered models: apply provider filters, then strip hidden overrides
+  const filteredModels = useMemo(() => {
+    const filtered = applyFilters(state.allModels, state.filters);
+    return filtered.filter((m) => !isHidden(m, overrides));
+  }, [state.allModels, state.filters, overrides]);
 
-  // Update filtered models when filters change
+  // Update filtered models when filters or overrides change
   useEffect(() => {
     setState((prev) => ({ ...prev, filteredModels }));
   }, [filteredModels]);
+
+  // Stats recalculated using effective cost category (overrides applied)
+  const stats = useMemo(() => {
+    const visible = state.allModels.filter((m) => !isHidden(m, overrides));
+    const free = visible.filter(
+      (m) => effectiveCostCategory(m, overrides) === 'free',
+    ).length;
+    const paid = visible.filter(
+      (m) => effectiveCostCategory(m, overrides) === 'paid',
+    ).length;
+    return { free, paid, total: visible.length };
+  }, [state.allModels, overrides]);
 
   const setFilters = useCallback((newFilters: Partial<ModelFilters>) => {
     setState((prev) => ({
@@ -124,15 +207,56 @@ export function useModels(): ModelsState & {
     }));
   }, []);
 
+  const setModelOverride = useCallback(
+    (modelId: string, override: Partial<ModelOverride>) => {
+      setOverride(modelId, override);
+      setOverridesState((prev) => {
+        const next = { ...prev };
+        const existing = next[modelId] ?? {};
+        next[modelId] = { ...existing, ...override };
+        return next;
+      });
+    },
+    [],
+  );
+
+  const resetModelOverride = useCallback((modelId: string) => {
+    removeOverride(modelId);
+    setOverridesState((prev) => {
+      const next = { ...prev };
+      delete next[modelId];
+      return next;
+    });
+  }, []);
+
+  const getModelOverride = useCallback(
+    (modelId: string) => overrides[modelId],
+    [overrides],
+  );
+
+  const effectiveModelCost = useCallback(
+    (modelId: string) => {
+      const model = state.allModels.find((m) => m.id === modelId);
+      if (!model) return 'free';
+      return effectiveCostCategory(model, overrides);
+    },
+    [state.allModels, overrides],
+  );
+
   const refresh = useCallback(async () => {
     await loadModels();
   }, [loadModels]);
 
   return {
     ...state,
+    stats,
     refresh,
     setFilters,
     clearFilters,
+    setModelOverride,
+    resetModelOverride,
+    getModelOverride,
+    effectiveModelCost,
   };
 }
 
@@ -195,72 +319,21 @@ async function loadMockModels(): Promise<{
       openrouter: {
         models: [
           {
-            id: 'claude-opus-4.5',
-            name: 'Claude Opus 4.5',
-            api: 'anthropic-messages',
-            provider: 'openrouter',
-            baseUrl: 'https://openrouter.ai/api/v1',
-            reasoning: true,
-            input: ['text', 'image'],
-            cost: { input: 5, output: 25, cacheRead: 0.5, cacheWrite: 6.25 },
-            contextWindow: 200000,
-            maxTokens: 64000,
-            compat: {
-              supportsReasoningEffort: true,
-              thinkingFormat: 'anthropic',
-            },
-            type: 'chat',
-          },
-          {
-            id: 'gpt-4o',
-            name: 'GPT-4o',
+            id: 'auto-router',
+            name: 'Auto Router',
             api: 'openai-completions',
             provider: 'openrouter',
             baseUrl: 'https://openrouter.ai/api/v1',
             reasoning: false,
-            input: ['text', 'image'],
-            cost: { input: 2.5, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
-            contextWindow: 128000,
-            maxTokens: 16384,
-            compat: {},
-            type: 'chat',
-          },
-          {
-            id: 'gemini-1.5-pro',
-            name: 'Gemini 1.5 Pro',
-            api: 'openai-completions',
-            provider: 'openrouter',
-            baseUrl: 'https://openrouter.ai/api/v1',
-            reasoning: false,
-            input: ['text', 'image'],
-            cost: { input: 1.5, output: 7.5, cacheRead: 0.075, cacheWrite: 0 },
-            contextWindow: 1048576,
-            maxTokens: 65536,
-            compat: {},
-            type: 'chat',
-          },
-          {
-            id: 'deepseek-v4',
-            name: 'DeepSeek V4 Flash',
-            api: 'openai-completions',
-            provider: 'openrouter',
-            baseUrl: 'https://openrouter.ai/api/v1',
-            reasoning: true,
             input: ['text'],
-            cost: {
-              input: 0.0458,
-              output: 0.27,
-              cacheRead: 0.035,
-              cacheWrite: 0,
-            },
-            contextWindow: 1048576,
-            maxTokens: 943718,
+            cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+            contextWindow: 131072,
+            maxTokens: 4096,
             compat: {},
             type: 'chat',
           },
         ],
       },
     },
-    errors: [],
   };
 }

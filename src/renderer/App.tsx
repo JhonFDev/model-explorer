@@ -14,7 +14,7 @@ import { AuroraScene } from './components/AuroraScene';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { useModels } from './hooks/useModels';
 import { useTheme } from './hooks/useTheme';
-import type { Model, Provider } from './types/models';
+import type { Model, ModelOverride, Provider } from './types/models';
 import './styles/tokens.css';
 import './components/App.css';
 
@@ -30,6 +30,10 @@ function App() {
     setFilters,
     clearFilters,
     stats,
+    setModelOverride,
+    resetModelOverride,
+    getModelOverride,
+    effectiveModelCost,
   } = useModels();
 
   const { tokens, scene, loading: themeLoading } = useTheme();
@@ -42,10 +46,14 @@ function App() {
   // Counters reflect the currently filtered set so the global header
   // stays in sync with the table (and grid) as the user types or toggles filters.
   const filteredStats = useMemo(() => {
-    const free = filteredModels.filter(m => m.costCategory === 'free').length;
-    const paid = filteredModels.filter(m => m.costCategory === 'paid').length;
+    const free = filteredModels.filter(
+      (m) => effectiveModelCost(m.id) === 'free',
+    ).length;
+    const paid = filteredModels.filter(
+      (m) => effectiveModelCost(m.id) === 'paid',
+    ).length;
     return { free, paid, total: filteredModels.length };
-  }, [filteredModels]);
+  }, [filteredModels, effectiveModelCost]);
 
   // Dynamic provider tabs with counts from loaded data
   const providerTabs = useMemo(() => [
@@ -85,6 +93,46 @@ function App() {
 
 
 
+  const viewContent = view === 'grid' ? (
+    <ModelGrid
+      models={filteredModels}
+      onModelClick={(model) => setDetailModel(model)}
+      setModelOverride={setModelOverride}
+      resetModelOverride={resetModelOverride}
+      getModelOverride={getModelOverride}
+      effectiveModelCost={effectiveModelCost}
+    />
+  ) : view === 'table' ? (
+    <ComparisonTable
+      models={filteredModels}
+      onModelSelect={setSelectedForCompare}
+      selectedModelIds={selectedForCompare}
+      setModelOverride={setModelOverride}
+      resetModelOverride={resetModelOverride}
+      getModelOverride={getModelOverride}
+      effectiveModelCost={effectiveModelCost}
+    />
+  ) : (
+    <SideBySideCompare
+      models={filteredModels}
+      selectedModelIds={selectedForCompare}
+      onModelSelect={setSelectedForCompare}
+      onBackToTable={() => setView('table')}
+      onAddThird={() => {
+        const next = filteredModels.find(m => !selectedForCompare.includes(m.id));
+        if (next) setSelectedForCompare([...selectedForCompare, next.id]);
+      }}
+      onSwap={() => {
+        if (selectedForCompare.length === 2) {
+          setSelectedForCompare([selectedForCompare[1], selectedForCompare[0]]);
+        }
+      }}
+      onRemove={(modelId) => {
+        setSelectedForCompare(selectedForCompare.filter(id => id !== modelId));
+      }}
+    />
+  );
+
   return (
     <ErrorBoundary>
       <AuroraScene sceneCode={tokens?.sceneCode} opacity={0.5} />
@@ -107,59 +155,7 @@ function App() {
             onViewChange={setView}
           />
 
-          {loading && (
-            <div className="loading-state" role="status" aria-live="polite">
-              <div className="skeleton-grid">
-                {[...Array(6)].map((_, i) => (
-                  <div key={i} className="skeleton-card" />
-                ))}
-              </div>
-            </div>
-          )}
-
-          {error && !loading && (
-            <div className="error-banner" role="alert">
-              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                <circle cx="12" cy="12" r="10" />
-                <line x1="12" y1="8" x2="12" y2="12" />
-                <line x1="12" y1="16" x2="12.01" y2="16" />
-              </svg>
-              <span>{error}</span>
-              <button className="btn btn-ghost" onClick={refresh}>Retry</button>
-            </div>
-          )}
-
-          {view === 'grid' ? (
-            <ModelGrid
-              models={filteredModels}
-              onModelClick={(model) => setDetailModel(model)}
-            />
-          ) : view === 'table' ? (
-            <ComparisonTable
-              models={filteredModels}
-              onModelSelect={setSelectedForCompare}
-              selectedModelIds={selectedForCompare}
-            />
-          ) : (
-            <SideBySideCompare
-              models={filteredModels}
-              selectedModelIds={selectedForCompare}
-              onModelSelect={setSelectedForCompare}
-              onBackToTable={() => setView('table')}
-              onAddThird={() => {
-                const next = filteredModels.find(m => !selectedForCompare.includes(m.id));
-                if (next) setSelectedForCompare([...selectedForCompare, next.id]);
-              }}
-              onSwap={() => {
-                if (selectedForCompare.length === 2) {
-                  setSelectedForCompare([selectedForCompare[1], selectedForCompare[0]]);
-                }
-              }}
-              onRemove={(modelId) => {
-                setSelectedForCompare(selectedForCompare.filter(id => id !== modelId));
-              }}
-            />
-          )}
+          {viewContent}
         </main>
 
         {detailModel && (

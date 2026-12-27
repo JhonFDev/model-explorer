@@ -14,8 +14,10 @@ import { AuroraScene } from './components/AuroraScene';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { useModels } from './hooks/useModels';
 import { useTheme } from './hooks/useTheme';
+import { Toast, useToast } from './components/Toast';
 import type { Model, ModelOverride, Provider } from './types/models';
 import './styles/tokens.css';
+import './styles/sakuga.css';
 import './components/App.css';
 
 function App() {
@@ -37,6 +39,7 @@ function App() {
   } = useModels();
 
   const { tokens, scene, loading: themeLoading } = useTheme();
+  const { toasts, show, dismiss } = useToast();
 
   const [view, setView] = useState<'grid' | 'table' | 'compare'>('grid');
   const [selectedForCompare, setSelectedForCompare] = useState<string[]>([]);
@@ -101,6 +104,7 @@ function App() {
       resetModelOverride={resetModelOverride}
       getModelOverride={getModelOverride}
       effectiveModelCost={effectiveModelCost}
+      showToast={show}
     />
   ) : view === 'table' ? (
     <ComparisonTable
@@ -111,6 +115,7 @@ function App() {
       resetModelOverride={resetModelOverride}
       getModelOverride={getModelOverride}
       effectiveModelCost={effectiveModelCost}
+      showToast={show}
     />
   ) : (
     <SideBySideCompare
@@ -156,6 +161,7 @@ function App() {
           />
 
           {viewContent}
+        <Toast toasts={toasts} onDismiss={dismiss} />
         </main>
 
         {detailModel && (

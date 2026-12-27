@@ -105,7 +105,7 @@ export function Toolbar({
           {CAPABILITIES.map(({ id, label, icon }) => (
             <button
               key={id}
-              className={`filter-btn ${selectedCapabilities.includes(id) ? 'has' : ''}`}
+              className={`filter-btn sakuga-push ${selectedCapabilities.includes(id) ? 'has' : ''}`}
               onClick={() => onToggleCapability(id)}
               aria-pressed={selectedCapabilities.includes(id)}
             >
@@ -118,7 +118,7 @@ export function Toolbar({
           {COST_OPTIONS.map(({ id, label, icon }) => (
             <button
               key={id}
-              className={`filter-btn ${selectedCosts.includes(id) ? 'has' : ''}`}
+              className={`filter-btn sakuga-push ${selectedCosts.includes(id) ? 'has' : ''}`}
               onClick={() => onToggleCost(id)}
               aria-pressed={selectedCosts.includes(id)}
             >
@@ -133,7 +133,7 @@ export function Toolbar({
         {providers.map(({ id, label, count }) => (
           <button
             key={id}
-            className={`tab-btn ${selectedProvider === id ? 'active' : ''}`}
+            className={`tab-btn sakuga-push ${selectedProvider === id ? 'active' : ''}`}
             role="tab"
             aria-selected={selectedProvider === id}
             onClick={() => onProviderChange(id)}
@@ -146,7 +146,7 @@ export function Toolbar({
 
       <div className="view-toggle" role="group" aria-label="View mode">
         <button
-          className={`view-btn ${view === 'grid' ? 'active' : ''}`}
+          className={`view-btn sakuga-push ${view === 'grid' ? 'active' : ''}`}
           aria-pressed={view === 'grid'}
           onClick={() => onViewChange('grid')}
         >
@@ -158,7 +158,7 @@ export function Toolbar({
           <span>Cards</span>
         </button>
         <button
-          className={`view-btn ${view === 'table' ? 'active' : ''}`}
+          className={`view-btn sakuga-push ${view === 'table' ? 'active' : ''}`}
           aria-pressed={view === 'table'}
           onClick={() => onViewChange('table')}
         >
@@ -171,7 +171,7 @@ export function Toolbar({
           <span>Table</span>
         </button>
         <button
-          className={`view-btn ${view === 'compare' ? 'active' : ''}`}
+          className={`view-btn sakuga-push ${view === 'compare' ? 'active' : ''}`}
           aria-pressed={view === 'compare'}
           onClick={() => onViewChange('compare')}
         >

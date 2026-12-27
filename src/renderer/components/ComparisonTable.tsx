@@ -16,6 +16,7 @@ interface ComparisonTableProps {
   resetModelOverride?: (modelId: string) => void;
   getModelOverride?: (modelId: string) => ModelOverride | undefined;
   effectiveModelCost?: (modelId: string) => 'free' | 'paid';
+  showToast?: (message: string, type?: 'info' | 'success' | 'warn', duration?: number) => void;
 }
 
 const CAPABILITY_ICONS: Record<string, React.ReactNode> = {
@@ -70,6 +71,17 @@ export function ComparisonTable({
 }: ComparisonTableProps) {
   const [sortState, setSortState] = useState<SortState>({ column: null, direction: 'asc' });
   const [openMenuModelId, setOpenMenuModelId] = useState<string | null>(null);
+  const [copiedModelId, setCopiedModelId] = useState<string | null>(null);
+
+  const handleCopy = useCallback(async (text: string, modelId: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedModelId(modelId);
+      setTimeout(() => setCopiedModelId(null), 600);
+    } catch {
+      // clipboard may be unavailable
+    }
+  }, []);
 
   const selectedSet = useMemo(() => new Set(selectedModelIds), [selectedModelIds]);
 
@@ -165,7 +177,7 @@ export function ComparisonTable({
     const override = getModelOverride(model.id);
 
     return (
-      <div className="override-menu">
+      <div className={`override-menu sakuga-unfurl`} animationEnd={() => {}}>
         <div className="override-menu-section">
           <span className="override-menu-label">Precio / Costo</span>
           <button
@@ -173,25 +185,40 @@ export function ComparisonTable({
             onClick={() => {
               setModelOverride(model.id, { cost: 'auto' });
               setOpenMenuModelId(null);
+              showToast?.('Costo restablecido al proveedor', 'success');
             }}
           >
             Automático (del proveedor)
           </button>
           <div className="cost-segmented">
             <button
-              className={`cost-seg-btn ${override?.cost === 'free' ? 'active' : ''}`}
+              className={`cost-seg-btn sakuga-push ${override?.cost === 'free' ? 'active' : ''}`}
               onClick={() => {
-                setModelOverride(model.id, { cost: override?.cost === 'free' ? 'auto' : 'free' });
+                const next = override?.cost === 'free' ? 'auto' : 'free';
+                setModelOverride(model.id, { cost: next });
                 setOpenMenuModelId(null);
+                showToast?.(
+                  next === 'auto'
+                    ? 'Costo restablecido al proveedor'
+                    : 'Costo anulado: Free',
+                  'success'
+                );
               }}
             >
               Free
             </button>
             <button
-              className={`cost-seg-btn ${override?.cost === 'paid' ? 'active' : ''}`}
+              className={`cost-seg-btn sakuga-push ${override?.cost === 'paid' ? 'active' : ''}`}
               onClick={() => {
-                setModelOverride(model.id, { cost: override?.cost === 'paid' ? 'auto' : 'paid' });
+                const next = override?.cost === 'paid' ? 'auto' : 'paid';
+                setModelOverride(model.id, { cost: next });
                 setOpenMenuModelId(null);
+                showToast?.(
+                  next === 'auto'
+                    ? 'Costo restablecido al proveedor'
+                    : 'Costo anulado: Paid',
+                  'success'
+                );
               }}
             >
               Paid
@@ -213,6 +240,12 @@ export function ComparisonTable({
                   else next[cap] = 'disabled';
                   setModelOverride(model.id, { capabilities: next });
                   setOpenMenuModelId(null);
+                  showToast?.(
+                    disabled
+                      ? `${cap.charAt(0).toUpperCase() + cap.slice(1)} restaurada`
+                      : `${cap.charAt(0).toUpperCase() + cap.slice(1)} anulada`,
+                    'success'
+                  );
                 }}
               >
                 {disabled ? '✕ ' : ''}
@@ -228,6 +261,7 @@ export function ComparisonTable({
             onClick={() => {
               resetModelOverride?.(model.id);
               setOpenMenuModelId(null);
+              showToast?.('Overrides restablecidos', 'info');
             }}
           >
             Restablecer modelo
@@ -237,6 +271,7 @@ export function ComparisonTable({
             onClick={() => {
               setModelOverride(model.id, { hidden: true });
               setOpenMenuModelId(null);
+              showToast?.('Modelo ocultado', 'warn');
             }}
           >
             Ocultar modelo
@@ -393,6 +428,9 @@ export function ComparisonTable({
                 const isSelected = selectedSet.has(model.id);
                 const cost = formatCost(model);
                 const capabilities = getCapabilityTags(model);
+                const copyBtnClass = copiedModelId === model.id
+                  ? 'action-btn action-btn-copy sakuga-copy-flash'
+                  : 'action-btn action-btn-copy';
 
                 return (
                   <tr
@@ -477,6 +515,21 @@ export function ComparisonTable({
                           <rect x="14" y="3" width="7" height="7" rx="1" />
                           <rect x="3" y="14" width="7" height="7" rx="1" />
                           <rect x="14" y="14" width="7" height="7" rx="1" />
+                        </svg>
+                      </button>
+                      <button
+                        className="action-btn action-btn-copy"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleCopy(model.id, model.id);
+                        }}
+                        aria-label={`Copiar ID de ${model.name}`}
+                        title="Copiar ID"
+                        className={copyBtnClass}
+                      >
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                          <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
                         </svg>
                       </button>
                       {openMenuModelId === model.id && renderOverrideMenu(model)}

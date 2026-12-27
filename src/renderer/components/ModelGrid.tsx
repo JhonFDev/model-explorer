@@ -18,6 +18,7 @@ interface ModelGridProps {
   resetModelOverride?: (modelId: string) => void;
   getModelOverride?: (modelId: string) => ModelOverride | undefined;
   effectiveModelCost?: (modelId: string) => 'free' | 'paid';
+  showToast?: (message: string, type?: 'info' | 'success' | 'warn', duration?: number) => void;
 }
 
 interface CellDataProps {
@@ -28,6 +29,7 @@ interface CellDataProps {
   resetModelOverride?: (modelId: string) => void;
   getModelOverride?: (modelId: string) => ModelOverride | undefined;
   effectiveModelCost?: (modelId: string) => 'free' | 'paid';
+  showToast?: (message: string, type?: 'info' | 'success' | 'warn', duration?: number) => void;
 }
 
 // Minimum cell width, gap included; cells stretch evenly to fill the grid.
@@ -47,6 +49,7 @@ function CellComponent({
   resetModelOverride,
   getModelOverride,
   effectiveModelCost,
+  showToast,
 }: CellComponentProps<CellDataProps>): ReactElement {
   const index = rowIndex * columnCount + columnIndex;
   const model = models[index];
@@ -62,6 +65,7 @@ function CellComponent({
         resetModelOverride={resetModelOverride}
         getModelOverride={getModelOverride}
         effectiveModelCost={effectiveModelCost}
+        showToast={showToast}
       />
     </div>
   );
@@ -74,6 +78,7 @@ export function ModelGrid({
   resetModelOverride,
   getModelOverride,
   effectiveModelCost,
+  showToast,
 }: ModelGridProps) {
   const [columnCount, setColumnCount] = useState(1);
 
@@ -92,6 +97,7 @@ export function ModelGrid({
       resetModelOverride,
       getModelOverride,
       effectiveModelCost,
+      showToast,
     }),
     [
       models,
@@ -101,6 +107,7 @@ export function ModelGrid({
       resetModelOverride,
       getModelOverride,
       effectiveModelCost,
+      showToast,
     ]
   );
 

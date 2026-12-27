@@ -5,7 +5,7 @@
  * via the Actions button menu.
  */
 
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import type { Model, ModelOverride, ModelCostOverride } from '../types/models';
 import './ModelCard.css';
 
@@ -16,6 +16,7 @@ interface ModelCardProps {
   resetModelOverride?: (modelId: string) => void;
   getModelOverride?: (modelId: string) => ModelOverride | undefined;
   effectiveModelCost?: (modelId: string) => 'free' | 'paid';
+  showToast?: (message: string, type?: 'info' | 'success' | 'warn', duration?: number) => void;
 }
 
 const API_ICONS: Record<string, React.ReactNode> = {
@@ -92,6 +93,7 @@ export function ModelCard({
   resetModelOverride,
   getModelOverride,
   effectiveModelCost,
+  showToast,
 }: ModelCardProps) {
   const override = getModelOverride?.(model.id);
   const effectiveCost = effectiveModelCost ? effectiveModelCost(model.id) : model.costCategory;
@@ -105,42 +107,78 @@ export function ModelCard({
   ];
 
   const [menuOpen, setMenuOpen] = useState(false);
+  const [copiedModelId, setCopiedModelId] = useState<string | null>(null);
+
+  const handleCopyModel = useCallback(async () => {
+    try {
+      await navigator.clipboard.writeText(model.id);
+      setCopiedModelId(model.id);
+      setTimeout(() => setCopiedModelId(null), 600);
+      showToast?.(`ID copiado: ${model.id}`, 'success');
+    } catch {
+      // clipboard may be unavailable
+    }
+  }, [model.id, showToast]);
 
   const isCostOverridden = override?.cost !== undefined;
   const isCapabilityDisabled = (cap: string) =>
     override?.capabilities?.[cap] === 'disabled';
 
-  const handleSetCost = (cost: ModelCostOverride) => {
-    setModelOverride?.(model.id, { cost });
-    setMenuOpen(false);
-  };
+  const handleSetCost = useCallback(
+    (cost: ModelCostOverride) => {
+      setModelOverride?.(model.id, { cost });
+      setMenuOpen(false);
+      showToast?.(
+        cost === 'auto'
+          ? 'Costo restablecido al proveedor'
+          : `Costo anulado: ${cost.charAt(0).toUpperCase() + cost.slice(1)}`,
+        'success'
+      );
+    },
+    [model.id, setModelOverride, showToast]
+  );
 
-  const handleToggleCapability = (cap: string) => {
-    const currentlyDisabled = override?.capabilities?.[cap] === 'disabled';
-    const next = { ...(override?.capabilities ?? {}) };
-    if (currentlyDisabled) {
-      delete next[cap];
-    } else {
-      next[cap] = 'disabled';
-    }
-    setModelOverride?.(model.id, { capabilities: next });
-    setMenuOpen(false);
-  };
+  const handleToggleCapability = useCallback(
+    (cap: string) => {
+      const currentlyDisabled = override?.capabilities?.[cap] === 'disabled';
+      const next = { ...(override?.capabilities ?? {}) };
+      if (currentlyDisabled) {
+        delete next[cap];
+      } else {
+        next[cap] = 'disabled';
+      }
+      setModelOverride?.(model.id, { capabilities: next });
+      setMenuOpen(false);
+      showToast?.(
+        currentlyDisabled
+          ? `${cap.charAt(0).toUpperCase() + cap.slice(1)} restaurada`
+          : `${cap.charAt(0).toUpperCase() + cap.slice(1)} anulada`,
+        'success'
+      );
+    },
+    [model.id, override?.capabilities, setModelOverride, showToast]
+  );
 
-  const handleHide = () => {
+  const handleHide = useCallback(() => {
     setModelOverride?.(model.id, { hidden: true });
     setMenuOpen(false);
-  };
+    showToast?.('Modelo ocultado', 'warn');
+  }, [model.id, setModelOverride, showToast]);
 
-  const handleReset = () => {
+  const handleReset = useCallback(() => {
     resetModelOverride?.(model.id);
     setMenuOpen(false);
-  };
+    showToast?.('Overrides restablecidos', 'info');
+  }, [model.id, resetModelOverride, showToast]);
 
   const toggleMenu = () => {
     if (!setModelOverride) return;
     setMenuOpen(!menuOpen);
   };
+
+  const copyBtnClass = copiedModelId === model.id
+    ? 'action-btn action-btn-copy sakuga-copy-flash'
+    : 'action-btn action-btn-copy';
 
   return (
     <article
@@ -245,9 +283,21 @@ export function ModelCard({
           <rect x="14" y="14" width="7" height="7" rx="1" />
         </svg>
       </button>
+      <button
+        className={copyBtnClass}
+        onClick={handleCopyModel}
+        aria-label={`Copiar ID de ${model.name}`}
+        title="Copiar ID"
+        className={copyBtnClass}
+      >
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+          <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+        </svg>
+      </button>
 
       {menuOpen && setModelOverride && (
-        <div className="override-menu">
+        <div className={`override-menu sakuga-unfurl`} animationEnd={() => {}}>
           <div className="override-menu-section">
             <span className="override-menu-label">Precio / Costo</span>
             <button
@@ -258,7 +308,7 @@ export function ModelCard({
             </button>
             <div className="cost-segmented">
               <button
-                className={`cost-seg-btn ${override?.cost === 'free' ? 'active' : ''}`}
+                className={`cost-seg-btn sakuga-push ${override?.cost === 'free' ? 'active' : ''}`}
                 onClick={() => {
                   handleSetCost(override?.cost === 'free' ? 'auto' : 'free');
                 }}
@@ -266,7 +316,7 @@ export function ModelCard({
                 Free
               </button>
               <button
-                className={`cost-seg-btn ${override?.cost === 'paid' ? 'active' : ''}`}
+                className={`cost-seg-btn sakuga-push ${override?.cost === 'paid' ? 'active' : ''}`}
                 onClick={() => {
                   handleSetCost(override?.cost === 'paid' ? 'auto' : 'paid');
                 }}
@@ -311,4 +361,3 @@ export function ModelCard({
     </article>
   );
 }
-

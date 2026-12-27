@@ -234,6 +234,17 @@ td {
   height: 14px;
 }
 
+.action-btn-copy {
+  padding: var(--space-1);
+  min-width: 28px;
+  min-height: 28px;
+}
+
+.action-btn-copy svg {
+  width: 12px;
+  height: 12px;
+}
+
 .empty-row td {
   text-align: center;
   padding: var(--space-12);

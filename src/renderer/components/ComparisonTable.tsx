@@ -69,6 +69,7 @@ export function ComparisonTable({
   resetModelOverride,
   getModelOverride,
   effectiveModelCost,
+  showToast,
 }: ComparisonTableProps) {
   const [sortState, setSortState] = useState<SortState>({ column: null, direction: 'asc' });
   const [openMenuModelId, setOpenMenuModelId] = useState<string | null>(null);

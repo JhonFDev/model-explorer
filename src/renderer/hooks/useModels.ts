@@ -170,28 +170,31 @@ export function useModels(): ModelsState & {
     loadModels();
   }, [loadModels]);
 
-  // Derive filtered models: apply provider filters, then strip hidden overrides
+  // Derive filtered models: apply provider filters, strip hidden overrides,
+  // and deduplicate by model.id so the same model from multiple providers
+  // never appears twice in the visible list.
   const filteredModels = useMemo(() => {
     const filtered = applyFilters(state.allModels, state.filters, overrides);
-    return filtered.filter((m) => !isHidden(m, overrides));
+    const visible = filtered.filter((m) => !isHidden(m, overrides));
+    const seen = new Set<string>();
+    return visible.filter((m) => {
+      if (seen.has(m.id)) return false;
+      seen.add(m.id);
+      return true;
+    });
   }, [state.allModels, state.filters, overrides]);
 
-  // Update filtered models when filters or overrides change
-  useEffect(() => {
-    setState((prev) => ({ ...prev, filteredModels }));
-  }, [filteredModels]);
-
-  // Stats recalculated using effective cost category (overrides applied)
+  // Stats recalculated from the filtered (visible) set so counters match
+  // exactly what Cards / Table / Compare render on screen.
   const stats = useMemo(() => {
-    const visible = state.allModels.filter((m) => !isHidden(m, overrides));
-    const free = visible.filter(
+    const free = filteredModels.filter(
       (m) => effectiveCostCategory(m, overrides) === 'free',
     ).length;
-    const paid = visible.filter(
+    const paid = filteredModels.filter(
       (m) => effectiveCostCategory(m, overrides) === 'paid',
     ).length;
-    return { free, paid, total: visible.length };
-  }, [state.allModels, overrides]);
+    return { free, paid, total: filteredModels.length };
+  }, [filteredModels, overrides]);
 
   const setFilters = useCallback((newFilters: Partial<ModelFilters>) => {
     setState((prev) => ({

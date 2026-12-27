@@ -4,7 +4,7 @@
  */
 
 import React, { useCallback, useState } from 'react';
-import './styles/sakuga.css';
+import '../styles/sakuga.css';
 
 interface Toast {
   id: string;

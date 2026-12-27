@@ -24,7 +24,7 @@ It reads the local `models-store.json` produced by Gentle Shell and surfaces eve
 
 ### Download for Windows
 
-Download the [Model Explorer v1.1.1 Windows x64 installer](https://github.com/JhonFDev/model-explorer/releases/download/v1.1.1/model-explorer-1.1.1%20Setup.exe) and run it.
+Download the [Model Explorer v1.2.0 Windows x64 installer](https://github.com/JhonFDev/model-explorer/releases/download/v1.2.0/model-explorer-1.2.0%20Setup.exe) and run it.
 
 ### From source
 
@@ -53,6 +53,14 @@ npm run typecheck    # tsc --noEmit (scope-relevant files are clean)
 npm run lint         # oxlint + oxfmt
 ```
 
+## What's new in v1.2.0
+
+- **Manual per-model overrides** — From the Actions (⊞) button on any model row/card, you can force a model's cost to `Paid` or `Free` regardless of what the provider reports, disable individual capabilities (e.g. mark `Image` as non-functional), or hide a model entirely. Overrides persist in `localStorage` and survive app reloads and data refreshes.
+- **Sakuga VFX micro-interactions** — Spring-animated segmented `[Free | Paid]` toggle, view-tab transitions, popover unfurl, copy-ID flash, and lightweight toast notifications. All respect `prefers-reduced-motion`.
+- **Draggable custom title bar** — Click and drag anywhere on the top bar (except buttons/inputs) to move the window.
+- **Repositioned Refresh button** — Moved to the left of the header, next to the title, so it no longer hides behind the native minimize/maximize/close controls.
+- **Fixed search input** — Typing no longer drops characters; results update in real time as you type.
+
 ## How it works
 
 ```
@@ -78,6 +86,7 @@ src/
 │   ├── hooks/                 # useModels (data + filters), useTheme (Aurora)
 │   ├── services/modelStore.ts # zod schemas + derived helpers (normalize, categorize)
 │   └── types/models.ts        # TypeScript contracts for the store
+├── styles/sakuga.css          # Sakuga VFX spring animations (prefers-reduced-motion safe)
 ├── index.css                  # Aurora tokens
 └── vite  configs               # vite.main / preload / renderer
 ```
@@ -99,12 +108,17 @@ Version history:
 | `v1.0.2` | Align zod schema with the real `models-store.json` shape (provider-level `models` only, `api`/`reasoning`/`contextWindow`/`maxTokens` optional, free-form `type`) |
 | `v1.0.3` | Improve model details and comparison, and fix renderer crashes and filters |
 | `v1.1.1` | Adapt the card grid to the window and prevent clipped card content |
+| `v1.2.0` | Manual per-model overrides, Sakuga VFX micro-interactions, draggable title bar, fixed search input, repositioned Refresh button |
 
 ## Contributing
 
 1. Open an issue describing the problem or feature.
 2. Create a branch, make the change, and run `npm test` + `npm run typecheck`.
 3. Bump the version in `package.json` (one patch bump per issue) and open a PR.
+
+## ODD workflow
+
+This project is developed using **Organic Driven Development (ODD)**. The `odd/` folder contains feature task files (specs, tasks, and decision logs) that document *why* each change was made. They are small Markdown files and are safe to keep versioned.
 
 ## License
 

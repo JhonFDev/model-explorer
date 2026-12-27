@@ -24,7 +24,7 @@ It reads the local `models-store.json` produced by Gentle Shell and surfaces eve
 
 ### Download for Windows
 
-Download the [Model Explorer v1.2.0 Windows x64 installer](https://github.com/JhonFDev/model-explorer/releases/download/v1.2.0/model-explorer-1.2.0%20Setup.exe) and run it.
+Download the [Model Explorer v1.2.3 Windows x64 installer](https://github.com/JhonFDev/model-explorer/releases/download/v1.2.3/model-explorer-1.2.3%20Setup.exe) and run it.
 
 ### From source
 
@@ -72,6 +72,7 @@ models-store.json  ──►  main process (IPC)  ──►  zod validation  ─
 2. It validates the file with **zod** and forwards the result over IPC. Invalid models are still surfaced with warnings rather than crashing the app.
 3. The **renderer** (React) normalizes models into typed objects (`Model`) with derived fields: `costCategory`, `estimatedCostPer1kTokens`, `capabilities`, `providerId`.
 4. Filtering and sorting happen client-side (no re-reads), debounced on search input.
+5. `getEffectivePrice()` is the single source of truth for badge, filter, and counters — manual overrides respected everywhere.
 
 ## Project structure
 
@@ -109,6 +110,9 @@ Version history:
 | `v1.0.3` | Improve model details and comparison, and fix renderer crashes and filters |
 | `v1.1.1` | Adapt the card grid to the window and prevent clipped card content |
 | `v1.2.0` | Manual per-model overrides, Sakuga VFX micro-interactions, draggable title bar, fixed search input, repositioned Refresh button |
+| `v1.2.1` | Deduplicate filteredModels by model.id, fix Table cost filter, remove redundant useEffect, fix stats counters |
+| `v1.2.2` | Unify effective price logic: getEffectivePrice() single source of truth for badge, filter, and counters |
+| `v1.2.3` | Fix showToast ReferenceError in ComparisonTable Actions menu, counter alignment with active price filter |
 
 ## Contributing
 

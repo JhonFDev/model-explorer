@@ -6,6 +6,7 @@
 
 import React, { useState, useMemo, useCallback } from 'react';
 import type { Model, ModelOverride, ModelCostOverride } from '../types/models';
+import { getEffectivePrice } from '../services/modelFilters';
 import './ComparisonTable.css';
 
 interface ComparisonTableProps {
@@ -165,11 +166,12 @@ export function ComparisonTable({
   };
 
   const formatCost = (model: Model) => {
-    const effectiveCost = effectiveModelCost ? effectiveModelCost(model.id) : model.costCategory;
     const override = getModelOverride?.(model.id);
     const isOverridden = !!override?.cost;
+    const overrides = override ? { [model.id]: override } : undefined;
+    const { category: effectiveCost, costPer1k } = getEffectivePrice(model, overrides);
     if (effectiveCost === 'free') return { label: 'Free', free: true, isOverridden };
-    return { label: `$${model.estimatedCostPer1kTokens?.toFixed(4) || '0'}/1K`, free: false, isOverridden };
+    return { label: `$${(costPer1k ?? model.estimatedCostPer1kTokens ?? 0).toFixed(4)}/1K`, free: false, isOverridden };
   };
 
   const renderOverrideMenu = (model: Model): React.ReactNode => {

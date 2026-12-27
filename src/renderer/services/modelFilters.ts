@@ -5,6 +5,55 @@
 
 import type { Model, ModelFilters, ModelOverride } from '../types/models';
 
+export interface EffectivePrice {
+  category: 'free' | 'paid';
+  costPer1k?: number;
+}
+
+/**
+ * Return the effective price category ('free' | 'paid') for a model,
+ * applying manual override if one exists. Falls back to the provider-reported
+ * costCategory based on normalized numeric pricing.
+ * 
+ * Rules:
+ *  - If manual override is 'free' or 'paid', use that.
+ *  - Otherwise, normalize all cost fields to numbers (handling string '0'
+ *    or null from the backend) and return 'paid' only if total cost > 0.
+ */
+export function getEffectivePrice(
+  model: Model,
+  overrides?: Record<string, ModelOverride>,
+): EffectivePrice {
+  const override = overrides?.[model.id];
+
+  // Manual override takes priority
+  if (override?.cost === 'free') return { category: 'free', costPer1k: undefined };
+  if (override?.cost === 'paid') {
+    return {
+      category: 'paid',
+      costPer1k: model.estimatedCostPer1kTokens,
+    };
+  }
+
+  // No override: determine from real pricing, normalizing string/null values
+  const cost = model.cost;
+  const totalInput = Number(cost?.input ?? 0);
+  const totalOutput = Number(cost?.output ?? 0);
+  const totalCacheRead = Number(cost?.cacheRead ?? 0);
+  const totalCacheWrite = Number(cost?.cacheWrite ?? 0);
+
+  const total = totalInput + totalOutput + totalCacheRead + totalCacheWrite;
+
+  if (total === 0) {
+    return { category: 'free', costPer1k: undefined };
+  }
+
+  return {
+    category: 'paid',
+    costPer1k: model.estimatedCostPer1kTokens ?? (totalInput + totalOutput) / 2000,
+  };
+}
+
 /**
  * Apply the active filters to a model list.
  * Pure function: no React, no state — each filter rule is independent and
@@ -29,13 +78,7 @@ export function applyFilters(
     }
 
     // Cost category filter (respects manual override)
-    const override = overrides?.[model.id];
-    const effectiveCost = 
-      override?.cost === 'paid'
-        ? 'paid'
-        : override?.cost === 'free'
-          ? 'free'
-          : model.costCategory;
+    const { category: effectiveCost } = getEffectivePrice(model, overrides);
 
     if (
       filters.costCategories?.length &&
@@ -45,6 +88,7 @@ export function applyFilters(
     }
 
     // Capabilities filter (respects manual overrides)
+    const override = overrides?.[model.id];
     if (filters.capabilities?.length) {
       const modelCaps: ('text' | 'image' | 'audio' | 'reasoning')[] = [];
       if (model.capabilities.text && override?.capabilities?.text !== 'disabled')

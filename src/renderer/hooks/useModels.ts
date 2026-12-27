@@ -16,7 +16,7 @@ import type {
   CapabilityFlags,
 } from '../types/models';
 import { processModels } from '../services/modelStore';
-import { applyFilters } from '../services/modelFilters';
+import { applyFilters, getEffectivePrice } from '../services/modelFilters';
 import {
   loadOverrides,
   saveOverrides,
@@ -42,10 +42,7 @@ const DEFAULT_FILTERS: ModelFilters = {
  * if one exists. Falls back to the provider-reported costCategory.
  */
 function effectiveCostCategory(model: Model, overrides: Record<string, ModelOverride>): CostCategory {
-  const override = overrides[model.id];
-  if (override?.cost === 'paid') return 'paid';
-  if (override?.cost === 'free') return 'free';
-  return model.costCategory;
+  return getEffectivePrice(model, overrides).category;
 }
 
 /**
@@ -120,15 +117,13 @@ export function useModels(): ModelsState & {
           mockResponse.errors?.join(', ') || 'Failed to load mock models',
         );
       }
-      const { providers, allModels, stats } = processModels(mockResponse.data);
+      const { providers, allModels } = processModels(mockResponse.data);
       setState((prev) => ({
         ...prev,
         providers,
         allModels,
-        filteredModels: allModels,
         loading: false,
         error: undefined,
-        stats,
       }));
       return;
     }
@@ -141,17 +136,15 @@ export function useModels(): ModelsState & {
       }
 
       const rawStore = response.data as Record<string, any>;
-      const { providers, allModels, stats } = processModels(rawStore);
+      const { providers, allModels } = processModels(rawStore);
 
       setState((prev) => ({
         ...prev,
         providers,
         allModels,
-        filteredModels: allModels,
         loading: false,
         error:
           response.errors.length > 0 ? response.errors.join('; ') : undefined,
-        stats,
       }));
     } catch (error) {
       setState((prev) => ({
@@ -170,9 +163,11 @@ export function useModels(): ModelsState & {
     loadModels();
   }, [loadModels]);
 
-  // Derive filtered models: apply provider filters, strip hidden overrides,
-  // and deduplicate by model.id so the same model from multiple providers
-  // never appears twice in the visible list.
+  // Derive filtered models reactively: apply provider filters, strip hidden
+  // overrides, and deduplicate by model.id so the same model from multiple
+  // providers never appears twice in the visible list. This useMemo is the
+  // single source of truth — it is returned directly (not via state) so it
+  // recalculates immediately whenever filters, overrides, or allModels change.
   const filteredModels = useMemo(() => {
     const filtered = applyFilters(state.allModels, state.filters, overrides);
     const visible = filtered.filter((m) => !isHidden(m, overrides));
@@ -241,7 +236,7 @@ export function useModels(): ModelsState & {
     (modelId: string) => {
       const model = state.allModels.find((m) => m.id === modelId);
       if (!model) return 'free';
-      return effectiveCostCategory(model, overrides);
+      return getEffectivePrice(model, overrides).category;
     },
     [state.allModels, overrides],
   );
@@ -250,8 +245,11 @@ export function useModels(): ModelsState & {
     await loadModels();
   }, [loadModels]);
 
+  // Return filteredModels and stats as reactive derived values (not from
+  // state) so Cards / Table / Compare always receive the recalculated list.
   return {
     ...state,
+    filteredModels,
     stats,
     refresh,
     setFilters,

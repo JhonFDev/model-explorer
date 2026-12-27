@@ -388,3 +388,97 @@ td {
 .override-menu-item-hide:hover {
   background: color-mix(in srgb, var(--error) 10%, var(--bg));
 }
+
+/* --- Cost toggle switch --- */
+.cost-toggle-group {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+  margin-top: var(--space-1);
+}
+
+.cost-toggle-auto {
+  width: 100%;
+  text-align: left;
+  justify-content: flex-start;
+}
+
+.cost-toggle {
+  position: relative;
+  width: 76px;
+  height: 28px;
+  background: color-mix(in srgb, var(--text) 12%, var(--bg));
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  padding: 2px;
+  box-sizing: border-box;
+  user-select: none;
+  transition: border-color var(--duration-fast);
+}
+
+.cost-toggle:hover {
+  border-color: var(--muted-strong);
+}
+
+.cost-toggle.auto {
+  border-color: var(--border);
+}
+
+.cost-toggle.free {
+  border-color: var(--free-badge);
+  background: color-mix(in srgb, var(--free-badge) 12%, var(--bg));
+}
+
+.cost-toggle.paid {
+  border-color: var(--paid-badge);
+  background: color-mix(in srgb, var(--paid-badge) 12%, var(--bg));
+}
+
+.cost-toggle-thumb {
+  width: 20px;
+  height: 20px;
+  background: var(--text);
+  border-radius: 50%;
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.cost-toggle.auto .cost-toggle-thumb {
+  transform: translateX(0);
+  background: var(--muted);
+}
+
+.cost-toggle.free .cost-toggle-thumb {
+  transform: translateX(0);
+  background: var(--free-badge);
+}
+
+.cost-toggle.paid .cost-toggle-thumb {
+  transform: translateX(48px);
+  background: var(--paid-badge);
+}
+
+.cost-toggle-label {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--muted);
+  pointer-events: none;
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.cost-toggle-label.cost-toggle-free {
+  left: 8px;
+}
+
+.cost-toggle-label.cost-toggle-paid {
+  right: 8px;
+}
+
+.cost-toggle.free .cost-toggle-label.cost-toggle-free,
+.cost-toggle.paid .cost-toggle-label.cost-toggle-paid {
+  color: var(--text);
+}

@@ -172,7 +172,7 @@ export function useModels(): ModelsState & {
 
   // Derive filtered models: apply provider filters, then strip hidden overrides
   const filteredModels = useMemo(() => {
-    const filtered = applyFilters(state.allModels, state.filters);
+    const filtered = applyFilters(state.allModels, state.filters, overrides);
     return filtered.filter((m) => !isHidden(m, overrides));
   }, [state.allModels, state.filters, overrides]);
 

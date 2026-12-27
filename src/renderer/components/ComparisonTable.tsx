@@ -130,16 +130,11 @@ export function ComparisonTable({
   }, []);
 
   const getCapabilityTags = (model: Model) => {
-    const override = getModelOverride?.(model.id);
     const caps: string[] = [];
-    if (model.capabilities.reasoning && override?.capabilities?.reasoning !== 'disabled')
-      caps.push('reasoning');
-    if (model.capabilities.image && override?.capabilities?.image !== 'disabled')
-      caps.push('image');
-    if (model.capabilities.text && override?.capabilities?.text !== 'disabled')
-      caps.push('text');
-    if (model.capabilities.audio && override?.capabilities?.audio !== 'disabled')
-      caps.push('audio');
+    if (model.capabilities.reasoning) caps.push('reasoning');
+    if (model.capabilities.image) caps.push('image');
+    if (model.capabilities.text) caps.push('text');
+    if (model.capabilities.audio) caps.push('audio');
     return caps;
   };
 
@@ -173,33 +168,32 @@ export function ComparisonTable({
       <div className="override-menu">
         <div className="override-menu-section">
           <span className="override-menu-label">Precio / Costo</span>
-          <button
-            className={`override-menu-item ${!override?.cost ? 'active' : ''}`}
-            onClick={() => {
-              setModelOverride(model.id, { cost: 'auto' });
-              setOpenMenuModelId(null);
-            }}
-          >
-            Automático (del proveedor)
-          </button>
-          <button
-            className={`override-menu-item ${override?.cost === 'paid' ? 'active' : ''}`}
-            onClick={() => {
-              setModelOverride(model.id, { cost: 'paid' });
-              setOpenMenuModelId(null);
-            }}
-          >
-            Forzar Paid
-          </button>
-          <button
-            className={`override-menu-item ${override?.cost === 'free' ? 'active' : ''}`}
-            onClick={() => {
-              setModelOverride(model.id, { cost: 'free' });
-              setOpenMenuModelId(null);
-            }}
-          >
-            Forzar Free
-          </button>
+          <div className="cost-toggle-group">
+            <button
+              className={`override-menu-item cost-toggle-auto ${!override?.cost ? 'active' : ''}`}
+              onClick={() => {
+                setModelOverride(model.id, { cost: 'auto' });
+                setOpenMenuModelId(null);
+              }}
+            >
+              Automático (del proveedor)
+            </button>
+            <div
+              className={`cost-toggle ${override?.cost === 'paid' ? 'paid' : override?.cost === 'free' ? 'free' : 'auto'}`}
+              onClick={() => {
+                const next = !override?.cost ? 'paid' : override?.cost === 'paid' ? 'free' : 'auto';
+                setModelOverride(model.id, { cost: next });
+                setOpenMenuModelId(null);
+              }}
+              role="switch"
+              aria-checked={override?.cost === 'paid'}
+              aria-label="Override de costo: Free / Paid"
+            >
+              <span className="cost-toggle-thumb"></span>
+              <span className="cost-toggle-label cost-toggle-free">Free</span>
+              <span className="cost-toggle-label cost-toggle-paid">Paid</span>
+            </div>
+          </div>
         </div>
         <div className="override-menu-section">
           <span className="override-menu-label">Capacidades</span>

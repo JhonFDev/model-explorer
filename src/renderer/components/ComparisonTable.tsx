@@ -4,7 +4,9 @@
  * Supports manual per-model overrides via the Actions button menu.
  */
 
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { SakugaAccordion, SakugaToggle, SakugaToast, useSakugaToast } from './sakuga-wrappers';
 import type {
   Model,
   ModelOverride,
@@ -101,7 +103,37 @@ export function ComparisonTable({
 }: ComparisonTableProps) { 
   const [sortState, setSortState] = useState<SortState>({ column: null, direction: 'asc' });
   const [openMenuModelId, setOpenMenuModelId] = useState<string | null>(null);
+  const [menuPosition, setMenuPosition] = useState<{ top: number; left: number } | null>(null);
+  const [popoverDimensions, setPopoverDimensions] = useState<{ width: number; height: number } | null>(null);
+  const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set(['cost']));
+  const [toggleChecked, setToggleChecked] = useState(false);
   const [copiedModelId, setCopiedModelId] = useState<string | null>(null);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
+  const { show: showSakugaToast, ref: toastRef } = useSakugaToast();
+
+  useEffect(() => {
+    const close = () => setOpenMenuModelId(null);
+    const handleScroll = () => close();
+    const handleResize = () => close();
+    const handleKeydown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close();
+    };
+    const handleClickOutside = (e: MouseEvent) => {
+      if (openMenuModelId && !document.body.contains(e.target as Node)) {
+        close();
+      }
+    };
+    window.addEventListener('scroll', handleScroll, true);
+    window.addEventListener('resize', handleResize);
+    document.addEventListener('keydown', handleKeydown);
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => {
+      window.removeEventListener('scroll', handleScroll, true);
+      window.removeEventListener('resize', handleResize);
+      document.removeEventListener('keydown', handleKeydown);
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [openMenuModelId]);
 
   const handleCopy = useCallback(async (text: string, modelId: string) => {
     try {
@@ -167,9 +199,82 @@ export function ComparisonTable({
     }
   }, [filteredAndSortedModels, selectedSet.size, onModelSelect]);
 
-  const toggleMenu = useCallback((modelId: string) => {
+  const toggleMenu = useCallback((e: React.MouseEvent, modelId: string) => {
+    e.stopPropagation();
+    const btn = e.currentTarget as HTMLElement;
+    const rect = btn.getBoundingClientRect();
+    const MARGIN = 8;
+    const gap = 4;
+    const spaceBelow = window.innerHeight - rect.bottom - MARGIN;
+    const spaceAbove = rect.top - MARGIN;
+    const popoverHeight = popoverDimensions?.height ?? 240;
+    const popoverWidth = popoverDimensions?.width ?? 240;
+
+    let top: number;
+    let left: number;
+
+    if (spaceBelow >= popoverHeight) {
+      top = rect.bottom + gap;
+    } else if (spaceAbove >= popoverHeight) {
+      top = rect.top - popoverHeight - gap;
+    } else if (spaceAbove >= spaceBelow) {
+      top = rect.top - popoverHeight - gap;
+    } else {
+      top = rect.bottom + gap;
+    }
+
+    left = Math.min(rect.left, window.innerWidth - popoverWidth - MARGIN);
+    left = Math.max(left, MARGIN);
+
+    if (top < MARGIN) top = MARGIN;
+    if (top + popoverHeight > window.innerHeight - MARGIN) {
+      top = window.innerHeight - popoverHeight - MARGIN;
+    }
+
+    setMenuPosition({ top, left });
     setOpenMenuModelId((prev) => (prev === modelId ? null : modelId));
   }, []);
+
+  const toggleSection = useCallback((section: string) => {
+    setExpandedSections((prev) => {
+      const next = new Set(prev);
+      if (next.has(section)) next.delete(section);
+      else next.add(section);
+      return next;
+    });
+  }, []);
+
+  const getCostSummary = useCallback((model: Model) => {
+    const override = getModelOverride?.(model.id);
+    if (!override?.cost) return 'Automático (del proveedor)';
+    return override.cost === 'free' ? 'Free' : 'Paid';
+  }, [getModelOverride]);
+
+  useEffect(() => {
+    const override = getModelOverride?.(openMenuModelId ?? '');
+    setToggleChecked(override?.cost === 'paid');
+  }, [openMenuModelId, getModelOverride]);
+
+  const handleToggleChange = useCallback((modelId: string, isPaid: boolean) => {
+    setModelOverride?.(modelId, { cost: isPaid ? 'paid' : 'free' });
+    showToast?.(
+      isPaid ? 'Costo anulado: Paid' : 'Costo anulado: Free',
+      'success'
+    );
+  }, [setModelOverride, showToast]);
+
+  const getCapabilitiesSummary = useCallback((model: Model) => {
+    const override = getModelOverride?.(model.id);
+    if (!override?.capabilities) return 'Normal';
+    const disabled = Object.values(override.capabilities).filter((v) => v === 'disabled').length;
+    if (disabled === 0) return 'Normal';
+    return `${disabled} anuladas`;
+  }, [getModelOverride]);
+
+  const getHealthSummary = useCallback((model: Model) => {
+    const health = getModelHealth?.(model.id) ?? 'healthy';
+    return HEALTH_BADGE_STYLE[health].label;
+  }, [getModelHealth]);
 
   const getCapabilityTags = (model: Model) => {
     const caps: string[] = [];
@@ -222,61 +327,68 @@ export function ComparisonTable({
   };
 
   const renderOverrideMenu = (model: Model): React.ReactNode => {
-    if (!setModelOverride || !getModelOverride) return null;
+    if (!setModelOverride || !getModelOverride || !menuPosition) return null;
     const override = getModelOverride(model.id);
 
-    return (
-      <div className={`override-menu sakuga-unfurl`} animationEnd={() => {}}>
-        <div className="override-menu-section">
-          <span className="override-menu-label">Precio / Costo</span>
+    const menuContent = (
+      <div
+        ref={popoverRef}
+        className="override-menu override-menu-accordion"
+        style={{ position: 'fixed', top: menuPosition.top, left: menuPosition.left, zIndex: 200, maxHeight: Math.max(window.innerHeight - 16, 0), overflowY: 'auto' }}
+      >
+        <SakugaAccordion
+          heading={`Precio / Costo · ${getCostSummary(model)}`}
+          open={expandedSections.has('cost')}
+          onToggle={(isOpen) => {
+            setExpandedSections((prev) => {
+              const next = new Set(prev);
+              if (isOpen) next.add('cost');
+              else next.delete('cost');
+              return next;
+            });
+          }}
+        >
           <button
             className={`override-menu-item cost-toggle-auto w-full ${!override?.cost ? 'active' : ''}`}
             onClick={() => {
               setModelOverride(model.id, { cost: 'auto' });
               setOpenMenuModelId(null);
-              showToast?.('Costo restablecido al proveedor', 'success');
+              setToggleChecked(false);
+              showSakugaToast('Costo restablecido al proveedor');
             }}
           >
             Automático (del proveedor)
           </button>
-          <div className="cost-segmented">
-            <button
-              className={`cost-seg-btn sakuga-push ${override?.cost === 'free' ? 'active' : ''}`}
-              onClick={() => {
-                const next = override?.cost === 'free' ? 'auto' : 'free';
-                setModelOverride(model.id, { cost: next });
+          <div className="price-toggle-row">
+            <span className="price-toggle-label">Free</span>
+            <SakugaToggle
+              checked={toggleChecked}
+              onChange={(isPaid) => {
+                handleToggleChange(model.id, isPaid);
+                setToggleChecked(isPaid);
                 setOpenMenuModelId(null);
-                showToast?.(
-                  next === 'auto'
-                    ? 'Costo restablecido al proveedor'
-                    : 'Costo anulado: Free',
-                  'success'
-                );
+                showSakugaToast(isPaid ? 'Modelo marcado como Paid' : 'Modelo marcado como Free');
               }}
-            >
-              Free
-            </button>
-            <button
-              className={`cost-seg-btn sakuga-push ${override?.cost === 'paid' ? 'active' : ''}`}
-              onClick={() => {
-                const next = override?.cost === 'paid' ? 'auto' : 'paid';
-                setModelOverride(model.id, { cost: next });
-                setOpenMenuModelId(null);
-                showToast?.(
-                  next === 'auto'
-                    ? 'Costo restablecido al proveedor'
-                    : 'Costo anulado: Paid',
-                  'success'
-                );
-              }}
-            >
-              Paid
-            </button>
+              label="Alternar entre Free y Paid"
+            />
+            <span className="price-toggle-label">Paid</span>
           </div>
-        </div>
-        <div className="override-menu-section">
-          <span className="override-menu-label">Capacidades</span>
-          {['reasoning', 'image', 'text', 'audio'].map((cap) => {
+        </SakugaAccordion>
+        <SakugaAccordion
+          heading={`Capacidades · ${getCapabilitiesSummary(model)}`}
+          open={expandedSections.has('caps')}
+          onToggle={(isOpen) => {
+            setExpandedSections((prev) => {
+              const next = new Set(prev);
+              if (isOpen) next.add('caps');
+              else next.delete('caps');
+              return next;
+            });
+          }}
+        >
+          {expandedSections.has('caps') && (
+            <div className="accordion-content">
+              {['reasoning', 'image', 'text', 'audio'].map((cap) => {
             const disabled = isCapabilityDisabled(model, cap);
             const label = CAPABILITY_LABELS[cap] ?? cap;
             return (
@@ -304,14 +416,28 @@ export function ComparisonTable({
             );
           })}
         </div>
-        <div className="override-menu-section">
-          <span className="override-menu-label">Salud / Errores</span>
+      )}
+    </SakugaAccordion>
+        <SakugaAccordion
+          heading={`Salud / Errores · ${getHealthSummary(model)}`}
+          open={expandedSections.has('health')}
+          onToggle={(isOpen) => {
+            setExpandedSections((prev) => {
+              const next = new Set(prev);
+              if (isOpen) next.add('health');
+              else next.delete('health');
+              return next;
+            });
+          }}
+        >
+          {expandedSections.has('health') && (
+            <div className="accordion-content">
           <button
             className={`override-menu-item health-set-healthy ${override?.health === 'healthy' || !override?.health ? 'active' : ''}`}
             onClick={() => {
               setModelHealth?.(model.id, 'healthy');
               setOpenMenuModelId(null);
-              showToast?.('Salud restablecida', 'success');
+              showSakugaToast('Salud restablecida');
             }}
           >
             ✓ Saludable
@@ -324,7 +450,7 @@ export function ComparisonTable({
                 lastErrorMessage: 'Tiempo de espera agotado',
               });
               setOpenMenuModelId(null);
-              showToast?.('Marcado: Timeout', 'warn');
+              showSakugaToast('Salud: Timeout');
             }}
           >
             ⏱ Timeout
@@ -337,7 +463,7 @@ export function ComparisonTable({
                 lastErrorMessage: 'Límite de tasa excedido (429)',
               });
               setOpenMenuModelId(null);
-              showToast?.('Marcado: Rate Limited', 'warn');
+              showSakugaToast('Salud: 429 Rate Limit');
             }}
           >
             429 Rate Limit
@@ -350,7 +476,7 @@ export function ComparisonTable({
                 lastErrorMessage: 'Filtrado por seguridad de contenido (422)',
               });
               setOpenMenuModelId(null);
-              showToast?.('Marcado: Safety Blocked', 'warn');
+              showSakugaToast('Salud: 422 Safety Blocked');
             }}
           >
             422 Safety
@@ -363,7 +489,7 @@ export function ComparisonTable({
                 lastErrorMessage: 'Error del proveedor (5xx)',
               });
               setOpenMenuModelId(null);
-              showToast?.('Marcado: Error de proveedor', 'warn');
+              showSakugaToast('Salud: Error de proveedor');
             }}
           >
             Error
@@ -376,19 +502,21 @@ export function ComparisonTable({
                 lastErrorMessage: 'Fuera de servicio',
               });
               setOpenMenuModelId(null);
-              showToast?.('Marcado: Fuera de servicio', 'warn');
+              showSakugaToast('Salud: Fuera de servicio');
             }}
           >
             Fuera de servicio
           </button>
-        </div>
-        <div className="override-menu-section override-menu-section-actions">
+            </div>
+          )}
+        </SakugaAccordion>
+        <div>
           <button
             className="override-menu-item override-menu-item-reset"
             onClick={() => {
               resetModelOverride?.(model.id);
               setOpenMenuModelId(null);
-              showToast?.('Overrides restablecidos', 'info');
+              showSakugaToast('Overrides restablecidos');
             }}
           >
             Restablecer modelo
@@ -398,15 +526,25 @@ export function ComparisonTable({
             onClick={() => {
               setModelOverride(model.id, { hidden: true });
               setOpenMenuModelId(null);
-              showToast?.('Modelo ocultado', 'warn');
+              showSakugaToast('Modelo ocultado');
             }}
           >
             Ocultar modelo
           </button>
         </div>
+        <SakugaToast />
       </div>
     );
+
+    return createPortal(menuContent, document.body);
   };
+
+  useLayoutEffect(() => {
+    if (openMenuModelId && popoverRef.current) {
+      const { offsetWidth, offsetHeight } = popoverRef.current;
+      setPopoverDimensions({ width: offsetWidth, height: offsetHeight });
+    }
+  }, [openMenuModelId, expandedSections]);
 
   return (
     <div className="comparison-table-container">
@@ -634,7 +772,7 @@ export function ComparisonTable({
                         className="action-btn"
                         onClick={(e) => {
                           e.stopPropagation();
-                          toggleMenu(model.id);
+                          toggleMenu(e, model.id);
                         }}
                         aria-label={`Acciones para ${model.name}`}
                         title="Acciones"

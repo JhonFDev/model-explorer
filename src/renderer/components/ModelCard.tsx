@@ -5,7 +5,9 @@
  * via the Actions button menu.
  */
 
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { SakugaAccordion, SakugaToggle, SakugaToast, useSakugaToast } from './sakuga-wrappers';
 import type {
   Model,
   ModelOverride,
@@ -138,7 +140,14 @@ export function ModelCard({
   ];
 
   const [menuOpen, setMenuOpen] = useState(false);
+  const [menuPosition, setMenuPosition] = useState<{ top: number; left: number } | null>(null);
+  const [popoverDimensions, setPopoverDimensions] = useState<{ width: number; height: number } | null>(null);
+  const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set(['cost']));
+  const [toggleChecked, setToggleChecked] = useState(false);
   const [copiedModelId, setCopiedModelId] = useState<string | null>(null);
+  const menuButtonRef = useRef<HTMLButtonElement | null>(null);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
+  const { show: showSakugaToast, ref: toastRef } = useSakugaToast();
 
   const handleCopyModel = useCallback(async () => {
     try {
@@ -154,6 +163,43 @@ export function ModelCard({
   const isCostOverridden = override?.cost !== undefined;
   const isCapabilityDisabled = (cap: string) =>
     override?.capabilities?.[cap] === 'disabled';
+
+  const toggleSection = useCallback((section: string) => {
+    setExpandedSections((prev) => {
+      const next = new Set(prev);
+      if (next.has(section)) next.delete(section);
+      else next.add(section);
+      return next;
+    });
+  }, []);
+
+  const getCostSummary = useCallback(() => {
+    if (!override?.cost) return 'Automático (del proveedor)';
+    return override.cost === 'free' ? 'Free' : 'Paid';
+  }, [override?.cost]);
+
+  useEffect(() => {
+    setToggleChecked(override?.cost === 'paid');
+  }, [override?.cost]);
+
+  const handleToggleChange = useCallback((isPaid: boolean) => {
+    setModelOverride?.(model.id, { cost: isPaid ? 'paid' : 'free' });
+    showToast?.(
+      isPaid ? 'Costo anulado: Paid' : 'Costo anulado: Free',
+      'success'
+    );
+  }, [model.id, setModelOverride, showToast]);
+
+  const getCapabilitiesSummary = useCallback(() => {
+    if (!override?.capabilities) return 'Normal';
+    const disabled = Object.values(override.capabilities).filter((v) => v === 'disabled').length;
+    if (disabled === 0) return 'Normal';
+    return `${disabled} anuladas`;
+  }, [override?.capabilities]);
+
+  const getHealthSummary = useCallback(() => {
+    return HEALTH_BADGE_STYLE[health].label;
+  }, [health]);
 
   const handleSetCost = useCallback(
     (cost: ModelCostOverride) => {
@@ -226,10 +272,81 @@ export function ModelCard({
     showToast?.('Salud restablecida', 'success');
   }, [model.id, resetModelHealth, showToast]);
 
-  const toggleMenu = () => {
+  const toggleMenu = (e: React.MouseEvent) => {
     if (!setModelOverride) return;
+    e.stopPropagation();
+    const btn = menuButtonRef.current;
+    if (btn) {
+      const rect = btn.getBoundingClientRect();
+      const MARGIN = 8;
+      const gap = 4;
+      const spaceBelow = window.innerHeight - rect.bottom - MARGIN;
+      const spaceAbove = rect.top - MARGIN;
+      const popoverHeight = popoverDimensions?.height ?? 240;
+      const popoverWidth = popoverDimensions?.width ?? 240;
+
+      let top: number;
+      let left: number;
+
+      if (spaceBelow >= popoverHeight) {
+        // Cabecera abajo
+        top = rect.bottom + gap;
+      } else if (spaceAbove >= popoverHeight) {
+        // Voltear hacia arriba
+        top = rect.top - popoverHeight - gap;
+      } else if (spaceAbove >= spaceBelow) {
+        // No cabe completo arriba, abrir arriba con scroll interno
+        top = rect.top - popoverHeight - gap;
+      } else {
+        // Abrir abajo con scroll interno
+        top = rect.bottom + gap;
+      }
+
+      // Clamping horizontal: no salirse por la derecha
+      left = Math.min(rect.left, window.innerWidth - popoverWidth - MARGIN);
+      left = Math.max(left, MARGIN);
+
+      // Clamping vertical: asegurar que nunca se corte
+      if (top < MARGIN) top = MARGIN;
+      if (top + popoverHeight > window.innerHeight - MARGIN) {
+        top = window.innerHeight - popoverHeight - MARGIN;
+      }
+
+      setMenuPosition({ top, left });
+    }
     setMenuOpen(!menuOpen);
   };
+
+  useLayoutEffect(() => {
+    if (menuOpen && popoverRef.current) {
+      const { offsetWidth, offsetHeight } = popoverRef.current;
+      setPopoverDimensions({ width: offsetWidth, height: offsetHeight });
+    }
+  }, [menuOpen, expandedSections]);
+
+  useEffect(() => {
+    const close = () => setMenuOpen(false);
+    const handleScroll = () => close();
+    const handleResize = () => close();
+    const handleKeydown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close();
+    };
+    const handleClickOutside = (e: MouseEvent) => {
+      if (menuOpen && menuButtonRef.current && !menuButtonRef.current.contains(e.target as Node)) {
+        close();
+      }
+    };
+    window.addEventListener('scroll', handleScroll, true);
+    window.addEventListener('resize', handleResize);
+    document.addEventListener('keydown', handleKeydown);
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => {
+      window.removeEventListener('scroll', handleScroll, true);
+      window.removeEventListener('resize', handleResize);
+      document.removeEventListener('keydown', handleKeydown);
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [menuOpen]);
 
   const copyBtnClass = copiedModelId === model.id
     ? 'action-btn action-btn-copy sakuga-copy-flash'
@@ -362,8 +479,9 @@ export function ModelCard({
       </div>
 
       <button
+        ref={menuButtonRef}
         className="action-btn"
-        onClick={(e) => { e.stopPropagation(); toggleMenu(); }}
+        onClick={toggleMenu}
         aria-label={`Acciones para ${model.name}`}
         title="Acciones"
       >
@@ -387,112 +505,179 @@ export function ModelCard({
         </svg>
       </button>
 
-      {menuOpen && setModelOverride && (
-        <div className={`override-menu sakuga-unfurl`} animationEnd={() => {}}>
-          <div className="override-menu-section">
-            <span className="override-menu-label">Precio / Costo</span>
-            <button
-              className={`override-menu-item cost-toggle-auto w-full ${!override?.cost ? 'active' : ''}`}
-              onClick={() => handleSetCost('auto')}
+      {menuOpen && setModelOverride && menuPosition && (
+        createPortal(
+          <div
+            ref={popoverRef}
+            className="override-menu override-menu-accordion"
+            style={{ position: 'fixed', top: menuPosition.top, left: menuPosition.left, zIndex: 200, maxHeight: Math.max(window.innerHeight - 16, 0), overflowY: 'auto' }}
+          >
+            <SakugaAccordion
+              heading={`Precio / Costo · ${getCostSummary()}`}
+              open={expandedSections.has('cost')}
+              onToggle={(isOpen) => {
+                setExpandedSections((prev) => {
+                  const next = new Set(prev);
+                  if (isOpen) next.add('cost');
+                  else next.delete('cost');
+                  return next;
+                });
+              }}
             >
-              Automático (del proveedor)
-            </button>
-            <div className="cost-segmented">
               <button
-                className={`cost-seg-btn sakuga-push ${override?.cost === 'free' ? 'active' : ''}`}
+                className={`override-menu-item cost-toggle-auto w-full ${!override?.cost ? 'active' : ''}`}
                 onClick={() => {
-                  handleSetCost(override?.cost === 'free' ? 'auto' : 'free');
+                  handleSetCost('auto');
+                  setToggleChecked(false);
+                  showSakugaToast('Costo restablecido al proveedor');
                 }}
               >
-                Free
+                Automático (del proveedor)
+              </button>
+              <div className="price-toggle-row">
+                <span className="price-toggle-label">Free</span>
+                <SakugaToggle
+                  checked={toggleChecked}
+                  onChange={(isPaid) => {
+                    handleToggleChange(isPaid);
+                    setToggleChecked(isPaid);
+                    showSakugaToast(isPaid ? 'Modelo marcado como Paid' : 'Modelo marcado como Free');
+                  }}
+                  label="Alternar entre Free y Paid"
+                />
+                <span className="price-toggle-label">Paid</span>
+              </div>
+            </SakugaAccordion>
+            <SakugaAccordion
+              heading={`Capacidades · ${getCapabilitiesSummary()}`}
+              open={expandedSections.has('caps')}
+              onToggle={(isOpen) => {
+                setExpandedSections((prev) => {
+                  const next = new Set(prev);
+                  if (isOpen) next.add('caps');
+                  else next.delete('caps');
+                  return next;
+                });
+              }}
+            >
+              {capabilities.map(({ id, active }) => {
+                const disabled = active && isCapabilityDisabled(id);
+                return (
+                  <button
+                    key={id}
+                    className={`override-menu-item ${disabled ? 'active disabled' : ''}`}
+                    onClick={() => {
+                      handleToggleCapability(id);
+                      showSakugaToast(`${disabled ? 'Restaurada' : 'Anulada'}: ${CAPABILITY_LABELS[id]}`);
+                    }}
+                  >
+                    {disabled ? '✕ ' : ''}
+                    {CAPABILITY_LABELS[id]}
+                    {disabled && ' (anulado)'}
+                  </button>
+                );
+              })}
+            </SakugaAccordion>
+            <SakugaAccordion
+              heading={`Salud / Errores · ${getHealthSummary()}`}
+              open={expandedSections.has('health')}
+              onToggle={(isOpen) => {
+                setExpandedSections((prev) => {
+                  const next = new Set(prev);
+                  if (isOpen) next.add('health');
+                  else next.delete('health');
+                  return next;
+                });
+              }}
+            >
+              <button
+                className={`override-menu-item health-set-healthy ${health === 'healthy' ? 'active' : ''}`}
+                onClick={() => {
+                  handleSetHealth('healthy');
+                  showSakugaToast('Salud: Saludable');
+                }}
+              >
+                ✓ Saludable
               </button>
               <button
-                className={`cost-seg-btn sakuga-push ${override?.cost === 'paid' ? 'active' : ''}`}
+                className={`override-menu-item health-set-timeout ${health === 'timeout' ? 'active' : ''}`}
                 onClick={() => {
-                  handleSetCost(override?.cost === 'paid' ? 'auto' : 'paid');
+                  handleSetHealth('timeout');
+                  showSakugaToast('Salud: Timeout');
                 }}
               >
-                Paid
+                ⏱ Timeout
+              </button>
+              <button
+                className={`override-menu-item health-set-rate_limited ${health === 'rate_limited' ? 'active' : ''}`}
+                onClick={() => {
+                  handleSetHealth('rate_limited');
+                  showSakugaToast('Salud: 429 Rate Limit');
+                }}
+              >
+                429 Rate Limit
+              </button>
+              <button
+                className={`override-menu-item health-set-safety_blocked ${health === 'safety_blocked' ? 'active' : ''}`}
+                onClick={() => {
+                  handleSetHealth('safety_blocked');
+                  showSakugaToast('Salud: 422 Safety');
+                }}
+              >
+                422 Safety
+              </button>
+              <button
+                className={`override-menu-item health-set-provider_error ${health === 'provider_error' ? 'active' : ''}`}
+                onClick={() => {
+                  handleSetHealth('provider_error');
+                  showSakugaToast('Salud: Error de proveedor');
+                }}
+              >
+                Error
+              </button>
+              <button
+                className={`override-menu-item health-set-out_of_service ${health === 'out_of_service' ? 'active' : ''}`}
+                onClick={() => {
+                  handleSetHealth('out_of_service');
+                  showSakugaToast('Salud: Fuera de servicio');
+                }}
+              >
+                Fuera de servicio
+              </button>
+            </SakugaAccordion>
+            <div>
+              <button
+                className="override-menu-item override-menu-item-reset"
+                onClick={() => {
+                  handleReset();
+                  showSakugaToast('Overrides restablecidos');
+                }}
+              >
+                Restablecer modelo
+              </button>
+              <button
+                className="override-menu-item override-menu-item-hide"
+                onClick={() => {
+                  handleHide();
+                  showSakugaToast('Modelo ocultado');
+                }}
+              >
+                Ocultar modelo
+              </button>
+              <button
+                className="override-menu-item override-menu-item-reset"
+                onClick={() => {
+                  handleResetHealth();
+                  showSakugaToast('Salud restablecida');
+                }}
+              >
+                Restablecer salud
               </button>
             </div>
-          </div>
-          <div className="override-menu-section">
-            <span className="override-menu-label">Capacidades</span>
-            {capabilities.map(({ id, active }) => {
-              const disabled = active && isCapabilityDisabled(id);
-              return (
-                <button
-                  key={id}
-                  className={`override-menu-item ${disabled ? 'active disabled' : ''}`}
-                  onClick={() => handleToggleCapability(id)}
-                >
-                  {disabled ? '✕ ' : ''}
-                  {CAPABILITY_LABELS[id]}
-                  {disabled && ' (anulado)'}
-                </button>
-              );
-            })}
-          </div>
-          <div className="override-menu-section">
-            <span className="override-menu-label">Salud / Errores</span>
-            <button
-              className={`override-menu-item health-set-healthy ${health === 'healthy' ? 'active' : ''}`}
-              onClick={() => handleSetHealth('healthy')}
-            >
-              ✓ Saludable
-            </button>
-            <button
-              className={`override-menu-item health-set-timeout ${health === 'timeout' ? 'active' : ''}`}
-              onClick={() => handleSetHealth('timeout')}
-            >
-              ⏱ Timeout
-            </button>
-            <button
-              className={`override-menu-item health-set-rate_limited ${health === 'rate_limited' ? 'active' : ''}`}
-              onClick={() => handleSetHealth('rate_limited')}
-            >
-              429 Rate Limit
-            </button>
-            <button
-              className={`override-menu-item health-set-safety_blocked ${health === 'safety_blocked' ? 'active' : ''}`}
-              onClick={() => handleSetHealth('safety_blocked')}
-            >
-              422 Safety
-            </button>
-            <button
-              className={`override-menu-item health-set-provider_error ${health === 'provider_error' ? 'active' : ''}`}
-              onClick={() => handleSetHealth('provider_error')}
-            >
-              Error
-            </button>
-            <button
-              className={`override-menu-item health-set-out_of_service ${health === 'out_of_service' ? 'active' : ''}`}
-              onClick={() => handleSetHealth('out_of_service')}
-            >
-              Fuera de servicio
-            </button>
-          </div>
-          <div className="override-menu-section override-menu-section-actions">
-            <button
-              className="override-menu-item override-menu-item-reset"
-              onClick={handleReset}
-            >
-              Restablecer modelo
-            </button>
-            <button
-              className="override-menu-item override-menu-item-hide"
-              onClick={handleHide}
-            >
-              Ocultar modelo
-            </button>
-            <button
-              className="override-menu-item override-menu-item-reset"
-              onClick={handleResetHealth}
-            >
-              Restablecer salud
-            </button>
-          </div>
-        </div>
+            <SakugaToast />
+          </div>,
+          document.body
+        )
       )}
     </article>
   );

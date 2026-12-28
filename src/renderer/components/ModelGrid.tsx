@@ -111,6 +111,11 @@ export function ModelGrid({
   getModelOverride,
   effectiveModelCost,
   showToast,
+  isModelFavorite,
+  toggleModelFavorite,
+  getModelHealth,
+  setModelHealth,
+  resetModelHealth,
 }: ModelGridProps) {
   const [columnCount, setColumnCount] = useState(1);
 

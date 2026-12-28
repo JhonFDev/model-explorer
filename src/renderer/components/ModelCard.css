@@ -377,7 +377,9 @@
 
 /* --- Popover width and section spacing --- */
 .override-menu {
-  min-width: 240px;
+  min-width: 260px;
+  width: 280px;
+  max-width: calc(100vw - 24px);
   padding: var(--space-3);
 }
 
@@ -428,8 +430,8 @@
   color: var(--accent);
 }
 
-/* --- Acordeón compacto: encabezados con tema oscuro --- */
-.accordion-section {
+/* --- CollapsibleSection: acordeón propio, tema oscuro --- */
+.collapsible-section {
   display: flex;
   flex-direction: column;
   gap: 0;
@@ -439,13 +441,13 @@
   margin-bottom: var(--space-1);
 }
 
-.accordion-header {
+.collapsible-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   width: 100%;
   padding: 8px 12px;
-  background: var(--card-bg);
+  background: #1a1f2e;
   border: none;
   color: var(--muted-strong);
   font-size: var(--text-xs);
@@ -455,58 +457,103 @@
   gap: var(--space-2);
 }
 
-.accordion-header:hover {
+.collapsible-header:hover {
   background: #222a3a;
 }
 
-.accordion-header[aria-expanded="true"] {
-  background: color-mix(in srgb, var(--accent) 8%, var(--card-bg));
+.collapsible-header[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--accent) 8%, #1a1f2e);
   color: var(--text);
   border-bottom: 1px solid var(--border);
 }
 
-.accordion-title {
+.collapsible-title {
   flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.accordion-summary {
+.collapsible-summary {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: var(--text-xs);
   color: var(--muted);
+  margin-left: var(--space-2);
 }
 
-.accordion-icon {
+.collapsible-icon {
   font-size: 10px;
   line-height: 1;
   color: var(--muted);
+  min-width: 14px;
+  text-align: center;
+  flex-shrink: 0;
 }
 
-.accordion-content {
+.collapsible-content {
   padding: var(--space-2);
-  background: var(--card-bg);
+  background: #0d1428;
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
 }
 
+.collapsible-content:not(.open) {
+  display: none;
+}
+
 /* Sakuga toggle ajustado al popover */
 sakuga-toggle {
+  --sk-toggle-w: 64px;
   transform: scale(0.7);
   transform-origin: left center;
   margin: var(--space-1) 0;
   width: 75px; /* 108 * 0.7 aprox */
+  flex-shrink: 0;
 }
 
 .price-toggle-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  width: 100%;
   padding: var(--space-2) var(--space-3);
-  gap: var(--space-2);
+  gap: 10px;
 }
 
 .price-toggle-label {
   font-size: var(--text-xs);
   color: var(--muted);
+  flex-shrink: 0;
+  white-space: nowrap;
   min-width: 30px;
   text-align: center;
+}
+
+.price-toggle-label.active-free {
+  color: var(--free-badge);
+}
+
+.price-toggle-label.active-paid {
+  color: var(--paid-badge);
+}
+
+/* --- Popover: ancho mínimo y bordes visibles --- */
+.override-menu {
+  min-width: 300px;
+  padding: var(--space-3);
+  overflow: visible;
+}
+
+.override-menu-accordion {
+  min-width: 260px;
+  width: 280px;
+  max-width: calc(100vw - 24px);
+  padding: var(--space-3);
+  overflow: visible;
 }

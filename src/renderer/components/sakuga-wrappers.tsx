@@ -129,3 +129,5 @@ export function useSakugaToast(duration = 2.6) {
 
   return { show, hide, ref };
 }
+
+export { CollapsibleSection } from './CollapsibleSection';

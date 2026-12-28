@@ -53,6 +53,13 @@ npm run typecheck    # tsc --noEmit (scope-relevant files are clean)
 npm run lint         # oxlint + oxfmt
 ```
 
+## What's new in v1.3.2
+
+- **Popover de Acciones: fix recorte horizontal** — Anclaje inteligente del popover (borde derecho alineado con el botón cuando está a la derecha, `left` clampeado cuando está a la izquierda), clamping vertical, recálculo dinámico en scroll/resize y al expandir/colapsar secciones. Ya no se corta el borde derecho, la sombra ni ningún texto.
+- **Acordeón propio con tema oscuro** — Reemplazado `sakuga-accordion` (que renderizaba su demo interna Search/Parse/Answer y colores lavanda) por `CollapsibleSection` propio con tema oscuro de Model Explorer, sin contenido demo.
+- **Toggle Free/Paid completo y clicable** — Etiquetas `Free` y `Paid` con `flex-shrink: 0` y `white-space: nowrap` para que `Paid` nunca desaparezca ni se recorte; resaltado visual de la etiqueta activa.
+- **Resúmenes compactos de sección** — `Automático`, `1 anulada`, `OK` con ellipsis limpio si hace falta.
+
 ## What's new in v1.3.0
 
 - **Favoritos por modelo** — Botón estrella (★/☆) en Cards, Table y menú de Acciones. Filtro «★ Favoritos» en el header. Persistido en `localStorage`, sobrevive a `Refresh models` y recargas.
@@ -120,6 +127,7 @@ Version history:
 | `v1.2.2` | Unify effective price logic: getEffectivePrice() single source of truth for badge, filter, and counters |
 | `v1.2.3` | Fix showToast ReferenceError in ComparisonTable Actions menu, counter alignment with active price filter |
 | `v1.3.0` | Favoritos (★) por modelo con filtro, estado de salud/errores (Timeout, 429, 422, Error, Off) con badge visual, filtrado por salud, persistencia en localStorage |
+| `v1.3.2` | Fix recorte horizontal del popover de Acciones (borde derecho, etiqueta Paid y sombra), acordeón propio con tema oscuro en vez de sakuga-accordion, layout interno del toggle Free/Paid sin cortes, resúmenes compactos de sección (Automático, 1 anulada, OK) |
 
 ## Contributing
 

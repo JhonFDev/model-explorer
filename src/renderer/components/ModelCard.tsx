@@ -7,7 +7,7 @@
 
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { SakugaAccordion, SakugaToggle, SakugaToast, useSakugaToast } from './sakuga-wrappers';
+import { CollapsibleSection, SakugaToggle, SakugaToast, useSakugaToast } from './sakuga-wrappers';
 import type {
   Model,
   ModelOverride,
@@ -140,7 +140,7 @@ export function ModelCard({
   ];
 
   const [menuOpen, setMenuOpen] = useState(false);
-  const [menuPosition, setMenuPosition] = useState<{ top: number; left: number } | null>(null);
+  const [menuPosition, setMenuPosition] = useState<{ top: number; left?: number; right?: number } | null>(null);
   const [popoverDimensions, setPopoverDimensions] = useState<{ width: number; height: number } | null>(null);
   const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set(['cost']));
   const [toggleChecked, setToggleChecked] = useState(false);
@@ -174,7 +174,7 @@ export function ModelCard({
   }, []);
 
   const getCostSummary = useCallback(() => {
-    if (!override?.cost) return 'Automático (del proveedor)';
+    if (!override?.cost) return 'Automático';
     return override.cost === 'free' ? 'Free' : 'Paid';
   }, [override?.cost]);
 
@@ -194,7 +194,7 @@ export function ModelCard({
     if (!override?.capabilities) return 'Normal';
     const disabled = Object.values(override.capabilities).filter((v) => v === 'disabled').length;
     if (disabled === 0) return 'Normal';
-    return `${disabled} anuladas`;
+    return disabled === 1 ? '1 anulada' : `${disabled} anuladas`;
   }, [override?.capabilities]);
 
   const getHealthSummary = useCallback(() => {
@@ -275,67 +275,81 @@ export function ModelCard({
   const toggleMenu = (e: React.MouseEvent) => {
     if (!setModelOverride) return;
     e.stopPropagation();
-    const btn = menuButtonRef.current;
-    if (btn) {
-      const rect = btn.getBoundingClientRect();
-      const MARGIN = 8;
-      const gap = 4;
-      const spaceBelow = window.innerHeight - rect.bottom - MARGIN;
-      const spaceAbove = rect.top - MARGIN;
-      const popoverHeight = popoverDimensions?.height ?? 240;
-      const popoverWidth = popoverDimensions?.width ?? 240;
-
-      let top: number;
-      let left: number;
-
-      if (spaceBelow >= popoverHeight) {
-        // Cabecera abajo
-        top = rect.bottom + gap;
-      } else if (spaceAbove >= popoverHeight) {
-        // Voltear hacia arriba
-        top = rect.top - popoverHeight - gap;
-      } else if (spaceAbove >= spaceBelow) {
-        // No cabe completo arriba, abrir arriba con scroll interno
-        top = rect.top - popoverHeight - gap;
-      } else {
-        // Abrir abajo con scroll interno
-        top = rect.bottom + gap;
-      }
-
-      // Clamping horizontal: no salirse por la derecha
-      left = Math.min(rect.left, window.innerWidth - popoverWidth - MARGIN);
-      left = Math.max(left, MARGIN);
-
-      // Clamping vertical: asegurar que nunca se corte
-      if (top < MARGIN) top = MARGIN;
-      if (top + popoverHeight > window.innerHeight - MARGIN) {
-        top = window.innerHeight - popoverHeight - MARGIN;
-      }
-
-      setMenuPosition({ top, left });
-    }
+    reposition();
     setMenuOpen(!menuOpen);
+  };
+
+  const reposition = () => {
+    const btn = menuButtonRef.current;
+    if (!btn || !popoverRef.current) return;
+
+    const rect = btn.getBoundingClientRect();
+    const MARGIN = 12;
+    const gap = 4;
+    const vw = document.documentElement.clientWidth;
+    const popoverHeight = popoverRef.current.offsetHeight;
+    const popoverWidth = popoverRef.current.offsetWidth;
+
+    const spaceBelow = window.innerHeight - rect.bottom - MARGIN;
+    const spaceAbove = rect.top - MARGIN;
+
+    let top: number;
+    if (spaceBelow >= popoverHeight) {
+      // Cabecera abajo
+      top = rect.bottom + gap;
+    } else if (spaceAbove >= popoverHeight) {
+      // Voltear hacia arriba
+      top = rect.top - popoverHeight - gap;
+    } else if (spaceAbove >= spaceBelow) {
+      // Más espacio arriba, abrir arriba con scroll interno
+      top = rect.top - popoverHeight - gap;
+    } else {
+      // Más espacio abajo, abrir abajo con scroll interno
+      top = rect.bottom + gap;
+    }
+
+    // Clamping vertical: asegurar que nunca se corte arriba ni abajo
+    if (top < MARGIN) top = MARGIN;
+    if (top + popoverHeight > window.innerHeight - MARGIN) {
+      top = window.innerHeight - popoverHeight - MARGIN;
+    }
+
+    // Anclaje inteligente horizontal:
+    // - Botón en mitad derecha → anclar borde derecho del popover al borde derecho del botón
+    // - Botón en mitad izquierda → anclar por la izquierda con clamp
+    let left: number | undefined;
+    let right: number | undefined;
+    if (rect.left > vw / 2) {
+      right = Math.max(MARGIN, vw - rect.right);
+      left = undefined;
+    } else {
+      left = Math.max(MARGIN, Math.min(rect.left, vw - popoverWidth - MARGIN));
+      right = undefined;
+    }
+
+    setPopoverDimensions({ width: popoverWidth, height: popoverHeight });
+    setMenuPosition({ top, left, right });
   };
 
   useLayoutEffect(() => {
     if (menuOpen && popoverRef.current) {
-      const { offsetWidth, offsetHeight } = popoverRef.current;
-      setPopoverDimensions({ width: offsetWidth, height: offsetHeight });
+      reposition();
     }
   }, [menuOpen, expandedSections]);
 
   useEffect(() => {
-    const close = () => setMenuOpen(false);
-    const handleScroll = () => close();
-    const handleResize = () => close();
     const handleKeydown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') close();
+      if (e.key === 'Escape') setMenuOpen(false);
     };
     const handleClickOutside = (e: MouseEvent) => {
       if (menuOpen && menuButtonRef.current && !menuButtonRef.current.contains(e.target as Node)) {
-        close();
+        setMenuOpen(false);
       }
     };
+    // Reposicionar (no cerrar) al hacer scroll o resize para que el popover
+    // siga dentro del viewport aunque se mueva la fila o cambie el tamaño.
+    const handleScroll = () => reposition();
+    const handleResize = () => reposition();
     window.addEventListener('scroll', handleScroll, true);
     window.addEventListener('resize', handleResize);
     document.addEventListener('keydown', handleKeydown);
@@ -510,10 +524,11 @@ export function ModelCard({
           <div
             ref={popoverRef}
             className="override-menu override-menu-accordion"
-            style={{ position: 'fixed', top: menuPosition.top, left: menuPosition.left, zIndex: 200, maxHeight: Math.max(window.innerHeight - 16, 0), overflowY: 'auto' }}
+            style={{ position: 'fixed', top: menuPosition.top, left: menuPosition.left, right: menuPosition.right, zIndex: 200, minWidth: '260px', width: '280px', maxWidth: `calc(100vw - 24px)`, maxHeight: Math.max(window.innerHeight - 24, 0), overflowY: 'auto' }}
           >
-            <SakugaAccordion
-              heading={`Precio / Costo · ${getCostSummary()}`}
+            <CollapsibleSection
+              heading="Precio / Costo"
+              summary={getCostSummary()}
               open={expandedSections.has('cost')}
               onToggle={(isOpen) => {
                 setExpandedSections((prev) => {
@@ -535,7 +550,7 @@ export function ModelCard({
                 Automático (del proveedor)
               </button>
               <div className="price-toggle-row">
-                <span className="price-toggle-label">Free</span>
+                <span className={`price-toggle-label ${!toggleChecked ? 'active-free' : ''}`}>Free</span>
                 <SakugaToggle
                   checked={toggleChecked}
                   onChange={(isPaid) => {
@@ -545,11 +560,12 @@ export function ModelCard({
                   }}
                   label="Alternar entre Free y Paid"
                 />
-                <span className="price-toggle-label">Paid</span>
+                <span className={`price-toggle-label ${toggleChecked ? 'active-paid' : ''}`}>Paid</span>
               </div>
-            </SakugaAccordion>
-            <SakugaAccordion
-              heading={`Capacidades · ${getCapabilitiesSummary()}`}
+            </CollapsibleSection>
+            <CollapsibleSection
+              heading="Capacidades"
+              summary={getCapabilitiesSummary()}
               open={expandedSections.has('caps')}
               onToggle={(isOpen) => {
                 setExpandedSections((prev) => {
@@ -577,9 +593,10 @@ export function ModelCard({
                   </button>
                 );
               })}
-            </SakugaAccordion>
-            <SakugaAccordion
-              heading={`Salud / Errores · ${getHealthSummary()}`}
+            </CollapsibleSection>
+            <CollapsibleSection
+              heading="Salud / Errores"
+              summary={getHealthSummary()}
               open={expandedSections.has('health')}
               onToggle={(isOpen) => {
                 setExpandedSections((prev) => {
@@ -644,7 +661,7 @@ export function ModelCard({
               >
                 Fuera de servicio
               </button>
-            </SakugaAccordion>
+            </CollapsibleSection>
             <div>
               <button
                 className="override-menu-item override-menu-item-reset"

@@ -6,7 +6,7 @@
 
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { SakugaAccordion, SakugaToggle, SakugaToast, useSakugaToast } from './sakuga-wrappers';
+import { CollapsibleSection, SakugaToggle, SakugaToast, useSakugaToast } from './sakuga-wrappers';
 import type {
   Model,
   ModelOverride,
@@ -336,8 +336,9 @@ export function ComparisonTable({
         className="override-menu override-menu-accordion"
         style={{ position: 'fixed', top: menuPosition.top, left: menuPosition.left, zIndex: 200, maxHeight: Math.max(window.innerHeight - 16, 0), overflowY: 'auto' }}
       >
-        <SakugaAccordion
-          heading={`Precio / Costo · ${getCostSummary(model)}`}
+        <CollapsibleSection
+          heading="Precio / Costo"
+          summary={getCostSummary(model)}
           open={expandedSections.has('cost')}
           onToggle={(isOpen) => {
             setExpandedSections((prev) => {
@@ -373,9 +374,10 @@ export function ComparisonTable({
             />
             <span className="price-toggle-label">Paid</span>
           </div>
-        </SakugaAccordion>
-        <SakugaAccordion
-          heading={`Capacidades · ${getCapabilitiesSummary(model)}`}
+        </CollapsibleSection>
+        <CollapsibleSection
+          heading="Capacidades"
+          summary={getCapabilitiesSummary(model)}
           open={expandedSections.has('caps')}
           onToggle={(isOpen) => {
             setExpandedSections((prev) => {
@@ -417,9 +419,10 @@ export function ComparisonTable({
           })}
         </div>
       )}
-    </SakugaAccordion>
-        <SakugaAccordion
-          heading={`Salud / Errores · ${getHealthSummary(model)}`}
+    </CollapsibleSection>
+        <CollapsibleSection
+          heading="Salud / Errores"
+          summary={getHealthSummary(model)}
           open={expandedSections.has('health')}
           onToggle={(isOpen) => {
             setExpandedSections((prev) => {
@@ -509,7 +512,7 @@ export function ComparisonTable({
           </button>
             </div>
           )}
-        </SakugaAccordion>
+        </CollapsibleSection>
         <div>
           <button
             className="override-menu-item override-menu-item-reset"
